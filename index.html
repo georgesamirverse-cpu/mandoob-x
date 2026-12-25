@@ -844,7 +844,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v19 · 25/12 15:22';
+    var BUILD_STAMP = 'v20 · 25/12 15:26';
 
     var App = {
         endpoint: '',
@@ -3628,7 +3628,13 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
 
         return A.khead('تقارير مفصله', 'reports') +
 
-            '<div class="wrap">' + fillNote() +
+            '<div class="wrap">' +
+            '<div class="card" style="margin:10px 0 6px;padding:12px">' +
+            '<button class="btn" data-act="pdfOps" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px">' +
+            '<span>' + A.ic('report', 18) + '</span><span>كشف مديونية PDF</span></button>' +
+            '<div class="hint" style="margin-top:7px;text-align:center">نفس كشف الـ3 الفجر — المديونين والإجمالي وسطر المؤرشف</div>' +
+            '</div>' +
+            fillNote() +
             (list.length ? '<div class="listplain"><div class="listhead">كل الحركات' +
                 ' <small class="muted">· ' + list.length + ' حركة</small></div>' +
                 rows + '</div>' +
@@ -5577,12 +5583,12 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     }
 
     /* كل عميل عليه مبلغ بس — العملاء اللي رصيدهم صفر مش بيطلعوا في الورقة */
-    function rowsFor(key) {
+    function rowsFor(key, src) {
         var areas = U.D().areas || [];
         var areaName = {};
         areas.forEach(function (a) { areaName[a.id] = a.name; });
         var rank = villageRank();
-        var list = U.arr('clients').filter(function (c) {
+        var list = (src || U.arr('clients')).filter(function (c) {
             if (c.deletedAt) return false;
             if (Number(c.balance || 0) <= 0) return false;
             return key === 'all' || c.regionId === key;
@@ -5753,9 +5759,9 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         } catch (e) { /* لو الخط مش متاح بندخل بأي حال */ }
     }
 
-    async function build(key) {
+    async function build(key, opt) {
         await ensureFont();
-        var rows = rowsFor(key);
+        var rows = rowsFor(key, opt && opt.clients);
         /* خانة الرقم بتوسّع لوحدها لما الرقم يبقى 3 أرقام أو أكتر — عشان ماتلمسش الاسم */
         var mctx = document.createElement('canvas').getContext('2d');
         mctx.font = '400 ' + FS_NUM + 'px ' + FONT;
@@ -5807,7 +5813,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                     }
                 }
             }
-            drawFooter(ctx, p + 1, pages.length, t.date, t.time, (U.D() || {}).archived || null);
+            drawFooter(ctx, p + 1, pages.length, t.date, t.time, (opt && opt.archived) || (U.D() || {}).archived || null);
             var blob = await new Promise(function (r) { cv.toBlob(r, 'image/jpeg', 0.92); });
             jpegs.push({ bytes: new Uint8Array(await blob.arrayBuffer()), w: cv.width, h: cv.height });
         }
@@ -5830,6 +5836,36 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     }
 
     A.pdfSheet = { build: build, rowsFor: rowsFor, layout: layout };
+
+    /* كشف المديونية من «تقارير مفصله» — الأرقام من نفس دالة الكشف على السيرفر */
+    A.actions.pdfOps = function (d, el) {
+        if (A.state.pdfBusy) return;
+        A.state.pdfBusy = true;
+        var old = el ? el.innerHTML : '';
+        if (el) { el.disabled = true; el.textContent = 'بيتجهّز…'; }
+        var fin = function () { A.state.pdfBusy = false; if (el) { el.disabled = false; el.innerHTML = old; } };
+        var req = (A.api ? A.api('stmt', {}) : Promise.reject(new Error('no api')));
+        req.then(function (res) {
+            var opt = null, fromServer = false;
+            if (res && res.ok && res.clients) {
+                fromServer = true;
+                opt = {
+                    clients: res.clients.map(function (c) {
+                        return { name: c.name, balance: Number(c.balance || 0), area: c.area, areaId: c.areaId, regionId: c.regionId };
+                    }),
+                    archived: res.archived || null
+                };
+            }
+            return build('all', opt).then(function (r) { return { r: r, fromServer: fromServer }; });
+        }).then(function (o) {
+            save(o.r.bytes, o.r.name);
+            A.toast('الكشف اتحمّل — ' + o.r.rows + ' عميل · ' + o.r.pages + (o.r.pages === 1 ? ' صفحة' : ' صفحتين') +
+                    (o.fromServer ? '' : ' (من بيانات التطبيق — السيرفر مش متاح)'));
+        }).catch(function (e) {
+            A.toast('مقدرتش أعمل الـPDF');
+            if (window.console) console.error(e);
+        }).then(fin);
+    };
 
     A.actions.pdfPick = function (d) {
         A.state.pdfRegion = d.region || '';
