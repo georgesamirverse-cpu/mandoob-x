@@ -240,6 +240,11 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 .toast { position: fixed; bottom: calc(var(--bar) + 20px); left: 50%; transform: translateX(-50%); background: #2b2f36; color: #fff;
   padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 90; max-width: 88vw; text-align: center; }
 .toast[hidden] { display: none; }
+.notebox { width: 100%; min-height: 78px; border: 1.5px solid #d8dee8; border-radius: 12px; padding: 10px 12px;
+  font-family: inherit; font-size: 15px; line-height: 1.5; color: var(--ink); background: #fff; resize: vertical;
+  box-sizing: border-box; direction: rtl; text-align: right; }
+.notebox:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(45,125,240,.12); }
+.notebox::placeholder { color: #9aa3ae; }
 .banner.stale { background:#fff3d6; color:#7a5200; border-bottom:1px solid #f0d9a8; font-weight:700 }
 .banner { background: #fff7e2; color: #8a6a12; font-size: 12.5px; padding: 8px 14px; text-align: center; border-bottom: 1px solid #f3e6bf; }
 .banner button { background: none; border: 0; color: #8a6a12; font-weight:700; text-decoration: underline; }
@@ -834,7 +839,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v11 · 25/12 05:38';
+    var BUILD_STAMP = 'v12 · 25/12 05:40';
 
     var App = {
         endpoint: '',
@@ -4279,7 +4284,10 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             onDone(null);
             A.saveNow(entity, record, payload, {
                 onDone: function (err) {
-                    if (err) A.toast('الحركة لسه مش محفوظة: ' + failText(err) + ' — بنحاول تاني لوحدنا');
+                    if (!err) return;
+                    /* رفض نهائي: الحركة اتشالت — مفيش إعادة محاولة */
+                    if (isPermanent(err)) A.toast('عملية اترفضت: ' + ((err && err.message) || failText(err)));
+                    else A.toast('الحركة لسه مش محفوظة: ' + failText(err) + ' — بنحاول تاني لوحدنا');
                 }
             }).catch(function () {});
             return;
@@ -4622,8 +4630,8 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             (rec ? '<button type="button" class="dsmall" id="f-del">مسح</button>' : '') +
             '</div>' +
             '<div class="field notefield"><label>ملاحظة</label>' +
-            '<input id="f-note" type="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="اختياري" value="' +
-            A.esc(rec ? (rec.note || '') : '') + '" /></div>' +
+            '<textarea id="f-note" rows="3" class="notebox" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="اختياري">' +
+            A.esc(rec ? (rec.note || '') : '') + '</textarea></div>' +
             (isSupplier ? '' : (regLabel ? '<div class="hint2">تاريخ التسجيل: ' + A.esc(tDateLabel) + (tTimeLabel ? ' · ' + tTimeLabel : '') + '</div>' : '')) +
             '<div class="media" id="m-box"></div>' +
             '<input type="file" id="in-cam" accept="image/*" capture="environment" style="display:none" />' +
