@@ -834,7 +834,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v10 · 25/12 05:36';
+    var BUILD_STAMP = 'v11 · 25/12 05:38';
 
     var App = {
         endpoint: '',
@@ -3434,6 +3434,9 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     /* ================= تقارير مفصله: كل حركة بوقتها ================= */
     /* سجل التعديلات: مين عدّل/مسح إيه، وامتى، والمبلغ قبل وبعد */
     A.views.audit = function () {
+        return A.khead('التقارير', 'reports') + '<div class="wrap"><div class="card"><div class="empty">الشاشة دي اتشالت.</div></div></div>';
+    };
+    A.views.auditOld = function () {
         var rows = (A.state.audit || []);
         function amt(o) {
             if (!o) return '';
@@ -3578,19 +3581,15 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                 '</button>';
         }).join('');
         var pickTotal = list.reduce(function (n, t) { return n + Number(t.amount || 0); }, 0);
-        if (!A.state.auditLoaded) {
-            A.state.auditLoaded = true;
-            A.api('audit', {}).then(function (r) { A.state.audit = (r && r.audit) || []; A.render(); }).catch(function () {});
-        }
+
         return A.khead('تقارير مفصله', 'reports') +
-            '<div class="wrap" style="padding-bottom:0"><button class="btn soft" data-act="go" data-route="audit">سجل التعديلات</button></div>' +
+
             '<div class="wrap">' + fillNote() +
-            sumCard +
             (list.length ? '<div class="listplain"><div class="listhead">كل الحركات' +
                 ' <small class="muted">· ' + list.length + ' حركة</small></div>' +
                 rows + '</div>' +
-                '<div class="onote">الأحدث فوق · كل سطر: نوع الحركة والعميل وتاريخ التسجيل والمنطقة</div>' + otherCard
-                : '<div class="card"><div class="empty">مفيش حركات مسجلة لسه</div></div>' + otherCard) +
+                '<div class="onote">الأحدث فوق · كل سطر: نوع الحركة والعميل وتاريخ التسجيل والمنطقة</div>'
+                : '<div class="card"><div class="empty">مفيش حركات مسجلة لسه</div></div>') +
             '</div>';
     };
 
