@@ -834,7 +834,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v8 · 25/12 05:30';
+    var BUILD_STAMP = 'v9 · 25/12 05:29';
 
     var App = {
         endpoint: '',
@@ -3319,7 +3319,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     A.actions.transferDo = function () {
         if (!isOwner()) return;
         A.closeSheet();
-        A.mutate('postDue', { force: true }).then(function (res) {
+        A.toast('الترحيل اتشال'); return; A.mutate('postDue', { force: true }).then(function (res) {
             return A.sync().then(function () { return res; });
         }).then(function (res) {
             var n = Number((res && res.posted) || 0);
@@ -3343,7 +3343,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         });
     };
     /* الاسم القديم — بيودّي على نفس شاشة التأكيد */
-    A.actions.postDue = function () { return A.actions.transferConfirm(); };
+    A.actions.postDue = function () { A.toast('الترحيل اتشال'); };
 
     /* تصفير عدادات المحصلين: تاريخ بس — مفيش أي حركة بتتمسح */
     A.actions.resetCounters = function () {
@@ -3564,7 +3564,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                 mark +
                 '<span class="omid"><span class="onm">' + A.esc(clients[t.clientId] || 'عميل محذوف') +
                 (A.isPendingPost(t) ? ' <span class="pill give btnlike" style="font-size:10px">مستنية ترحيل</span>' : '') + '</span>' +
-                '<span class="osub">' + A.esc(when) + (rn ? ' · ' + A.esc(rn) : '') + (t.createdBy ? ' · ' + A.esc(userName(t.createdBy)) : '') + '</span></span>' +
+                '<span class="osub">' + A.esc(when) + (rn ? ' · ' + A.esc(rn) : '') + (t.createdBy ? ' · ' + A.esc((A.userName || U.userName)(t.createdBy)) : '') + '</span></span>' +
                 '<span class="oamt ' + (CLS[t.kind] || 'd') + '">' + A.fmt(t.amount) + ' <small>' + A.cur + '</small></span>' +
                 '</button>';
         }).join('');
