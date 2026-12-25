@@ -844,7 +844,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v17 · 25/12 13:38';
+    var BUILD_STAMP = 'v18 · 25/12 13:42';
 
     var App = {
         endpoint: '',
@@ -2114,7 +2114,19 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             '<button data-act="dismissAlarm">تم</button></div>' : '';
         /* سيب مكان التمرير زي ما هو — الصفحة مش تنط لفوق مع كل تحديث */
         var sc = window.scrollY || document.documentElement.scrollTop || 0;
+        /* الخانة اللي فيها كتابة: بنعيد استخدام نفس العنصر بدل إنشائه من جديد — الحروف ما بتتاكلش */
+        var typing = document.activeElement, tSel = null;
+        if (!(typing && typing.id && typing.closest && typing.closest('#app') && /^(INPUT|TEXTAREA)$/.test(typing.tagName))) typing = null;
+        if (typing) { try { tSel = [typing.selectionStart, typing.selectionEnd]; } catch (e) { tSel = null; } }
         document.getElementById('app').innerHTML = banner() + queueBar() + fillBar() + alarm + errbar() + body;
+        if (typing) {
+            var fresh = document.getElementById(typing.id);
+            if (fresh && fresh !== typing && fresh.parentNode && fresh.tagName === typing.tagName) {
+                fresh.parentNode.replaceChild(typing, fresh);
+                try { typing.focus({ preventScroll: true }); } catch (e) { try { typing.focus(); } catch (e2) {} }
+                if (tSel) { try { typing.setSelectionRange(tSel[0], tSel[1]); } catch (e) {} }
+            }
+        }
         if (App.afterRender) App.afterRender();
         if (document.getElementById('csheet')) refreshClientSheet();
         if (document.getElementById('msheet')) refreshMoveSheet();
@@ -2632,7 +2644,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             '</div>' +
             iconRow +
             (!isOwner() ? collectorDayCard() : '') +
-            '<div class="sec"><h2>العملاء <span>(' + list.length + ')</span></h2>' +
+            '<div class="sec"><h2>العملاء <span id="home-count">(' + list.length + ')</span></h2>' +
             (isOwner() ? '<span class="muted">' + A.esc(d.regionName || 'كل المناطق') + '</span>' : '') + '</div>' +
             '<div class="ksearch">' +
             '<button class="kfilter' + (A.state.reorder ? ' on' : '') + '" data-act="filterSheet">' + A.ic('sliders', 22) + '</button>' +
@@ -2640,7 +2652,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             '<button class="krep" data-act="go" data-route="ops" aria-label="تقارير مفصله"><span class="krepic">' + A.ic('report', 19) + '</span><span class="kreplb">تقارير مفصله</span></button>' +
             '</div>' +
             (isOwner() ? '' : collectorPendingLine()) +
-            '<div class="rows' + (q ? ' search' : '') + '" style="padding-bottom:96px">' + rows + '</div>' +
+            '<div class="rows' + (q ? ' search' : '') + '" id="home-rows" style="padding-bottom:96px">' + rows + '</div>' +
             (isOwner() ? '<button class="addpill" data-act="newClient">' + A.ic('plus', 18) + ' إضافة عميل</button>' : '') +
             bottombar('home');
     };
@@ -2727,8 +2739,8 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             '<button class="kfilter" data-act="supFilter">' + A.ic('sliders', 22) + '</button>' +
             '<div class="kbox" data-focus="qs"><input id="qs" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="البحث" value="' + A.esc(A.state.supQ || '') + '" /><button type="button" class="kclr" aria-label="مسح البحث">' + A.ic('close', 15) + '</button><span class="kico">' + A.ic('search', 20) + '</span></div>' +
             '</div>' +
-            '<div class="sec"><h2>الموردين <span>(' + list.length + ')</span></h2></div>' +
-            '<div class="rows">' + rows + '</div>' +
+            '<div class="sec"><h2>الموردين <span id="sup-count">(' + list.length + ')</span></h2></div>' +
+            '<div class="rows" id="sup-rows">' + rows + '</div>' +
             '<button class="addpill" data-act="newSupplier">' + A.ic('plus', 18) + ' إضافة مورد</button>' +
             bottombar('suppliers');
     };
@@ -2990,6 +3002,24 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         bindSearch('qs', 'supQ');
         bindSearch('qa', 'searchArea');
     };
+    /* تحديث نتايج البحث من غير ما نلمس خانة الكتابة نفسها */
+    function refreshSearchList(rowsId, countId) {
+        var cur = document.getElementById(rowsId);
+        if (!cur) return false;
+        var view = App.views[App.state.route.name];
+        if (!view) return false;
+        var tmp = document.createElement('div');
+        tmp.innerHTML = view(App.state);
+        var fresh = tmp.querySelector('#' + rowsId);
+        if (!fresh) return false;
+        cur.innerHTML = fresh.innerHTML;
+        cur.className = fresh.className;
+        if (countId) {
+            var fc = tmp.querySelector('#' + countId), cc = document.getElementById(countId);
+            if (fc && cc) cc.innerHTML = fc.innerHTML;
+        }
+        return true;
+    }
     function bindSearch(id, key) {
         var el = document.getElementById(id);
         if (!el) return;
@@ -3020,11 +3050,15 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             syncClr();
             clearTimeout(A._qt);
             A._qt = setTimeout(function () {
+                /* الخانة اللي بيكتب فيها متتعادش إنشاؤها أبدًا — بنحدّث القايمة لوحدها */
+                var map = { q: ['home-rows', 'home-count'], qs: ['sup-rows', 'sup-count'] };
+                var t = map[id];
+                if (t && refreshSearchList(t[0], t[1])) return;
                 var pos = el.selectionStart;
                 A.render();
                 var ne = document.getElementById(id);
                 if (ne) { ne.focus(); ne.setSelectionRange(pos, pos); }
-            }, 220);
+            }, 160);
         };
     }
 })();
