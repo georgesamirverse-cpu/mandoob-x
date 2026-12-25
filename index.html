@@ -844,7 +844,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v16 · 25/12 13:26';
+    var BUILD_STAMP = 'v17 · 25/12 13:38';
 
     var App = {
         endpoint: '',
@@ -4240,7 +4240,42 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var U = A.util;
     var isOwner = U.isOwner;
 
-    function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+    /* فاصلة الآلاف شكل بس — القيمة الحقيقية بتتقرا من غيرها */
+    function amtRaw(v) { return String(v == null ? '' : v).replace(/[,٬]/g, ''); }
+    function amtGroup(ip) {
+        if (!ip) return ip;
+        var neg = ip.charAt(0) === '-' ? '-' : '';
+        if (neg) ip = ip.slice(1);
+        ip = ip.replace(/^0+(?=\d)/, '');
+        return neg + ip.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+    function amtFmt(v) {
+        var t = amtRaw(v);
+        return t.split(/([+\-×÷*/%])/).map(function (part) {
+            if (!part || /^[+\-×÷*/%]$/.test(part)) return part;
+            var m = part.match(/^(\d*)(\.\d*)?$/);
+            if (!m) return part;
+            return amtGroup(m[1] || '') + (m[2] || '');
+        }).join('');
+    }
+    function val(id) {
+        var el = document.getElementById(id);
+        if (!el) return '';
+        var s2 = el.value.trim();
+        return (el.hasAttribute && el.hasAttribute('data-amt')) ? amtRaw(s2) : s2;
+    }
+    if (!window.__amtFmtBound) {
+        window.__amtFmtBound = 1;
+        document.addEventListener('input', function (e) {
+            var el = e.target;
+            if (!el || !el.hasAttribute || !el.hasAttribute('data-amt')) return;
+            var before = String(el.value || ''), caret = el.selectionStart;
+            var after = amtFmt(before);
+            if (after === before) return;
+            el.value = after;
+            try { var d = after.length - before.length; el.setSelectionRange(caret + d, caret + d); } catch (err) {}
+        }, true);
+    }
     function field(label, id, value, attrs) {
         return '<div class="field"><label>' + label + '</label><input id="' + id + '" value="' + A.esc(value || '') + '" ' + (attrs || '') + ' /></div>';
     }
@@ -4430,7 +4465,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             field('التليفون', 'f-phone', c.phone, 'inputmode="tel"') +
             field('رقم المكنة (لو أكتر من واحد افصل بينهم بفاصلة)', 'f-machine', (A.machinesText ? A.machinesText(c) : ''), 'inputmode="numeric"') +
             field('العنوان', 'f-address', c.address) +
-            field('رصيد أول المدة', 'f-open', c.openingBalance, 'inputmode="decimal"') +
+            field('رصيد أول المدة', 'f-open', c.openingBalance, 'inputmode="decimal" data-amt') +
             regionPicker(c.regionId || (isOwner() ? (U.D().regions[0] || {}).id : U.user().regionId)) +
             areaPicker(c.regionId || (isOwner() ? (U.D().regions[0] || {}).id : U.user().regionId), c.areaId) +
             '<div class="field"><label>ملاحظات</label><textarea id="f-notes" rows="2">' + A.esc(c.notes || '') + '</textarea></div>' +
@@ -4637,7 +4672,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             (segs ? '<div class="field segfield"><div class="seg" id="f-kind">' + segs + '</div></div>' : '') +
             (lockKind ? '<div class="hint2">نوع الحركة: تحصيل — مش بيتغيّر في التعديل</div>' : '') +
             '<div class="amountrow">' +
-            '<input id="fq1" name="n1" class="bigamt" type="text" readonly inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" placeholder="المبلغ" value="' +
+            '<input id="fq1" name="n1" class="bigamt" data-amt type="text" readonly inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" placeholder="المبلغ" value="' +
             A.esc(rec ? rec.amount : '') + '" />' +
             (rec ? '<button type="button" class="dsmall" id="f-del">مسح</button>' : '') +
             '</div>' +
@@ -4676,6 +4711,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                 function paintKind() {
                     var ok = document.getElementById('f-ok');
                     var amt = document.getElementById('fq1');
+                    if (amt && amt.value && !/[,٬]/.test(amt.value)) amt.value = amtFmt(amt.value);
                     var isGreen = (chosen === 'take' || chosen === 'collect');
                     if (ok) { ok.className = 'btn padsave'; }
                     if (amt) { amt.style.color = isGreen ? '#1f7a3a' : '#d9534f'; }
@@ -4688,7 +4724,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                     var pad = document.querySelector('.pad');
                     if (!inp || !pad) return;
                     function calc(str) {
-                        var t = String(str || '').replace(/[×x]/g, '*').replace(/÷/g, '/').replace(/٬|,/g, '.').replace(/\s+/g, '');
+                        var t = amtRaw(String(str || '')).replace(/[×x]/g, '*').replace(/÷/g, '/').replace(/\s+/g, '');
                         if (!t) return 0;
                         var toks = t.match(/(\d+\.?\d*)|[+\-*/%]/g);
                         if (!toks) return 0;
@@ -4718,32 +4754,34 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                         inp.value = v2.replace(/\*/g, '×').replace(/\//g, '÷');
                         try { inp.setSelectionRange(pos, pos); } catch (e) {}
                     });
+                    /* كل كتابة بتتحول لفاصلة آلاف، والقيمة الحقيقية بتتقرا من غير الفاصلة */
+                    function setVal(x) { inp.value = amtFmt(x); }
                     pad.addEventListener('click', function (e) {
                         var b = e.target.closest('[data-k]');
                         if (!b) return;
                         var k = b.getAttribute('data-k');
-                        var v = inp.value;
-                        if (k === 'ac') { inp.value = ''; return; }
-                        if (k === 'del') { inp.value = v.slice(0, -1); return; }
-                        if (k === '=') { var r0 = calc(v); if (!isFinite(r0)) return; inp.value = String(r0); return; }
+                        var v = amtRaw(inp.value);
+                        if (k === 'ac') { setVal(''); return; }
+                        if (k === 'del') { setVal(v.slice(0, -1)); return; }
+                        if (k === '=') { var r0 = calc(v); if (!isFinite(r0)) return; setVal(String(r0)); return; }
                         /* علامة الضرب والقسمة في الخانة بتبان × و÷ زي زراير الحاسبة */
                         if (/^[+\-*/%]$/.test(k)) {
                             if (!v) return;
                             var ins = k === '*' ? '×' : (k === '/' ? '÷' : k);
-                            if (/[+\-*/%×÷]$/.test(v)) { inp.value = v.slice(0, -1) + ins; return; }
-                            inp.value = v + ins; return;
+                            if (/[+\-*/%×÷]$/.test(v)) { setVal(v.slice(0, -1) + ins); return; }
+                            setVal(v + ins); return;
                         }
                         /* زر الصفرين: فاضي = 0، وبعد رقم بيضيف صفرين */
                         if (k === '00') {
-                            if (!v) { inp.value = '0'; return; }
+                            if (!v) { setVal('0'); return; }
                             var tail = v.split(/[+\-*/%×÷]/).pop();
                             if (tail === '0') return;
                             if (v.length >= 15) return;
-                            inp.value = v + '00';
+                            setVal(v + '00');
                             return;
                         }
                         if (v.length >= 16) return;
-                        inp.value = v + k;
+                        setVal(v + k);
                     });
                 })();
                 var seg = document.getElementById('f-kind');
@@ -4813,7 +4851,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                                     var txt = (ev.results && ev.results[0] && ev.results[0][0].transcript) || '';
                                     var amt = A.parseAmount(txt);
                                     var el = document.getElementById('fq1');
-                                    if (amt > 0 && el) el.value = String(amt);
+                                    if (amt > 0 && el) el.value = amtFmt(String(amt));
                                     hint.textContent = 'سمعت: ' + txt + (amt > 0 ? ' — المبلغ ' + A.fmt(amt) : ' — اكتب المبلغ');
                                 };
                                 sr.onerror = function () { hint.textContent = 'التحويل الصوتي مش متاح — اكتب المبلغ، والصوت هيتحفظ مع الحركة'; };
@@ -4971,7 +5009,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             '<div class="hint" id="v-hint">لسه مسجلناش حاجة</div>' +
             '<div class="field"><label>العميل</label><select id="v-client">' + opts + '</select></div>' +
             '<div class="amountrow">' +
-            '<input id="v-amount" class="bigamt" inputmode="decimal" placeholder="المبلغ" />' +
+            '<input id="v-amount" class="bigamt" data-amt inputmode="decimal" placeholder="المبلغ" />' +
             '<button class="btn okbtn" id="v-ok">موافق</button>' +
             '</div>',
             function () {
@@ -5011,7 +5049,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                                 var sel = document.getElementById('v-client');
                                 var m = A.matchClient(txt, list);
                                 if (m) sel.value = m.id;
-                                if (amt > 0) document.getElementById('v-amount').value = String(amt);
+                                if (amt > 0) document.getElementById('v-amount').value = amtFmt(String(amt));
                                 hint.textContent = 'سمعت: ' + txt +
                                     (m ? ' — العميل: ' + m.name : ' — مش لاقي العميل، اختاره من القائمة') +
                                     (amt > 0 ? ' — المبلغ ' + A.fmt(amt) : ' — المبلغ مش واضح');
@@ -5082,10 +5120,10 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         A.openSheet('<h3>' + (rec.id ? 'تعديل دفتر النقدية' : 'دفتر النقدية') + '</h3>' +
             '<div class="hint">تحصيل اليوم المسجل في التطبيق: ' + A.fmt(autoIn) + ' ' + A.cur + '</div><div id="f-err" class="err"></div>' +
             field('التاريخ', 'f-date', rec.date || A.todayStr(), 'type="date"') +
-            field('رصيد بداية اليوم', 'f-open', rec.opening !== undefined ? rec.opening : '', 'inputmode="decimal"') +
-            field('داخل (تحصيل)', 'f-in', rec.cashIn !== undefined ? rec.cashIn : autoIn, 'inputmode="decimal"') +
-            field('خارج (مصروف/توريد)', 'f-out', rec.cashOut !== undefined ? rec.cashOut : '', 'inputmode="decimal"') +
-            field('المعدود في الدرج', 'f-counted', rec.counted !== undefined ? rec.counted : '', 'inputmode="decimal"') +
+            field('رصيد بداية اليوم', 'f-open', rec.opening !== undefined ? rec.opening : '', 'inputmode="decimal" data-amt') +
+            field('داخل (تحصيل)', 'f-in', rec.cashIn !== undefined ? rec.cashIn : autoIn, 'inputmode="decimal" data-amt') +
+            field('خارج (مصروف/توريد)', 'f-out', rec.cashOut !== undefined ? rec.cashOut : '', 'inputmode="decimal" data-amt') +
+            field('المعدود في الدرج', 'f-counted', rec.counted !== undefined ? rec.counted : '', 'inputmode="decimal" data-amt') +
             '<div class="field"><label>ملاحظة</label><input id="f-note" value="' + A.esc(rec.note || '') + '" /></div>' +
             regionPicker(rec.regionId || (isOwner() ? (U.D().regions[0] || {}).id : U.user().regionId)) +
             '<button class="btn" id="f-save">حفظ</button>', function () {
@@ -5113,7 +5151,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             '<div class="field"><label>النوع</label><div class="seg" id="f-kind">' +
             kinds.map(function (k, i) { return '<button data-k="' + k[0] + '" class="' + (i === 0 ? 'on take' : '') + '">' + k[1] + '</button>'; }).join('') +
             '</div></div>' +
-            field('المبلغ', 'f-amount', '', 'inputmode="decimal" autofocus') +
+            field('المبلغ', 'f-amount', '', 'inputmode="decimal" data-amt autofocus') +
             field('التاريخ', 'f-date', A.todayStr(), 'type="date"') +
             '<div class="field"><label>ملاحظة</label><input id="f-note" value="" /></div>' +
             '<button class="btn" id="f-save">حفظ</button>', function () {
