@@ -240,12 +240,14 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 .toast { position: fixed; bottom: calc(var(--bar) + 20px); left: 50%; transform: translateX(-50%); background: #2b2f36; color: #fff;
   padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 90; max-width: 88vw; text-align: center; }
 .toast[hidden] { display: none; }
+.rdot { width:7px; height:7px; border-radius:50%; background:#d9534f; display:inline-block; margin-left:5px; vertical-align:middle }
 .notebox { width: 100%; min-height: 78px; border: 1.5px solid #d8dee8; border-radius: 12px; padding: 10px 12px;
   font-family: inherit; font-size: 15px; line-height: 1.5; color: var(--ink); background: #fff; resize: vertical;
   box-sizing: border-box; direction: rtl; text-align: right; }
 .notebox:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(45,125,240,.12); }
 .notebox::placeholder { color: #9aa3ae; }
-.banner.stale { background:#fff3d6; color:#7a5200; border-bottom:1px solid #f0d9a8; font-weight:700 }
+.banner.stale { background:#fff; color:#1b4f9c; border-bottom:1.5px solid #2d7df0; font-weight:700 }
+.banner.stale button { color:#1b4f9c }
 .banner { background: #fff7e2; color: #8a6a12; font-size: 12.5px; padding: 8px 14px; text-align: center; border-bottom: 1px solid #f3e6bf; }
 .banner button { background: none; border: 0; color: #8a6a12; font-weight:700; text-decoration: underline; }
 .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--ink-2); background: #f5f7fa; border-radius: 8px; padding: 2px 7px; margin-inline-start: 4px; }
@@ -842,7 +844,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v14 · 25/12 05:57';
+    var BUILD_STAMP = 'v15 · 25/12 13:17';
 
     var App = {
         endpoint: '',
@@ -1991,10 +1993,8 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             return '<div class="banner">' + n + ' حركة لسه متحفظة على الموبايل — هتترفع أول ما النت يرجع' +
                 ' <button data-act="retry">زامن دلوقتي</button></div>';
         }
-        var ls = lastSyncText();
-        return '<div class="banner">غير متصل — بتشوف آخر بيانات محفوظة على الموبايل' + (n ? ' · ' + n + ' عملية مستنية' : '') +
-            (ls ? '<span class="bsub">آخر تحديث: ' + esc(ls) + '</span>' : '') +
-            ' <button data-act="retry">جرّب تاني</button></div>';
+        /* بانر الأوفلاين الأصفر اتشال — شريط الطابور فوق بيكفي */
+        return '';
     }
 
     /* شريط التواصل مع صاحب الوكالة — من غير ما الرقم يبان على الشاشة */
@@ -2778,7 +2778,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                 '<span class="kend ' + cls + '">' +
                 '<span class="kamt">' + A.fmt(t.amount) + ' <span class="kcur">' + A.cur + '</span></span>' +
                 '<span class="klbl">' + lbl + '</span>' +
-                ((t._rejected) ? '<span class="kfail">مرفوضة: ' + A.esc(t._rejectReason || '') + '</span>' : ((t._queued) ? '<span class="kpend">متحفظ على الموبايل</span>' : ((t._pending && (Date.now() - (t._pendingAt || 0) > 1500)) ? '<span class="kpend">بيتحفظ…</span>' : (t._failed ? '<span class="kfail">مش محفوظ</span>' : '')))) +
+                ((t._rejected) ? '<span class="kfail">مرفوضة: ' + A.esc(t._rejectReason || '') + '</span>' : ((t._queued) ? '<span class="kpend"><i class="rdot"></i>متحفظ على الموبايل</span>' : ((t._pending && (Date.now() - (t._pendingAt || 0) > 1500)) ? '<span class="kpend">بيتحفظ…</span>' : (t._failed ? '<span class="kfail">مش محفوظ</span>' : '')))) +
                 '</span></button>';
         }).join('');
 
@@ -3587,7 +3587,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             var when = (A.fullDate(t.date) || '') + (A.moveTime(t) ? ' · ' + A.moveTime(t) : '');
             var rn = regName[t.regionId] || '';
             /* علامة صغيرة على السطر: دايرة حمرا طول ما الحركة ما وصلتش السيرفر، وبتختفي أول ما تتحفظ */
-            var mark = (t._queued || t._pending) ? '<span class="kpend">لسه على الموبايل</span>'
+            var mark = (t._queued || t._pending) ? '<span class="kpend"><i class="rdot"></i>لسه على الموبايل</span>'
                 : (t._failed ? '<span class="qdot qfail" title="مرفوضة — محتاجة مراجعة">!</span>' : '');
             return '<button type="button" class="orow orowbtn" data-act="moveActions" data-id="' + t.id + '">' +
                 mark +
