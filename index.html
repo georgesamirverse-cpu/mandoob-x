@@ -844,7 +844,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v22 · 25/12 15:37';
+    var BUILD_STAMP = 'v23 · 25/12 18:22';
 
     var App = {
         endpoint: '',
@@ -3556,6 +3556,33 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             '<div class="onote">كل تعديل أو مسح أو استرجاع على حركة أو عميل — مين عمله وامتى والمبلغ قبل وبعد.</div></div>';
     };
 
+    /* إجماليات أزرار الكشف — نفس بيانات الكشف اللي بتيجي من السيرفر (المديونين بس) */
+    function pdfNum(v) {
+        return Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+    }
+    function ensurePdfTotals() {
+        var st = A.state;
+        if (st.pdfTotalsBusy || !A.api) return;
+        if (st.pdfTotals && Date.now() - (st.pdfTotalsAt || 0) < 120000) return;
+        st.pdfTotalsBusy = true;
+        A.api('stmt', {}).then(function (res) {
+            if (res && res.ok && res.clients) {
+                var by = {}, all = { sum: 0, n: 0 };
+                res.clients.forEach(function (c) {
+                    var b = Number(c.balance || 0);
+                    if (b <= 0) return;
+                    var k = c.regionId || '';
+                    if (!by[k]) by[k] = { sum: 0, n: 0 };
+                    by[k].sum += b; by[k].n++;
+                    all.sum += b; all.n++;
+                });
+                st.pdfTotals = { by: by, all: all };
+                st.pdfTotalsAt = Date.now();
+                A.render();
+            }
+        }).catch(function () {}).then(function () { st.pdfTotalsBusy = false; });
+    }
+
     A.views.ops = function () {
         var d = U.D();
         var users = {};
@@ -3677,14 +3704,26 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                 '</button>';
         }).join('');
         var pickTotal = list.reduce(function (n, t) { return n + Number(t.amount || 0); }, 0);
+        setTimeout(ensurePdfTotals, 0);
 
         return A.khead('تقارير مفصله', 'home') +
 
             '<div class="wrap">' +
             '<div class="card" style="margin:10px 0 6px;padding:12px">' +
-            '<button class="btn" data-act="pdfOps" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px">' +
-            '<span>' + A.ic('report', 18) + '</span><span>كشف مديونية PDF</span></button>' +
-            '<div class="hint" style="margin-top:7px;text-align:center">نفس كشف الـ3 الفجر — المديونين والإجمالي وسطر المؤرشف</div>' +
+            '<div style="display:flex;gap:8px">' +
+            (U.D().regions || []).filter(function (r) { return r.id !== 'r1'; }).map(function (r) {
+                var t = (A.state.pdfTotals && A.state.pdfTotals.by || {})[r.id];
+                return '<button class="btn" data-act="pdfOps" data-region="' + A.esc(r.id) + '" style="flex:1;padding:9px 3px;white-space:nowrap;line-height:1.35">' +
+                    '<span style="display:block;font-weight:800">' + A.esc(r.name) + '</span>' +
+                    (t ? '<span style="display:block;font-size:10.5px;font-weight:600;opacity:.92">' + pdfNum(t.sum) + ' · ' + t.n + '</span>' : '') +
+                    '</button>';
+            }).join('') +
+            '<button class="btn" data-act="pdfOps" data-region="" style="flex:1;padding:9px 3px;white-space:nowrap;line-height:1.35">' +
+            '<span style="display:block;font-weight:800">الإجمالي</span>' +
+            (A.state.pdfTotals ? '<span style="display:block;font-size:10.5px;font-weight:600;opacity:.92">' + pdfNum(A.state.pdfTotals.all.sum) + ' · ' + A.state.pdfTotals.all.n + '</span>' : '') +
+            '</button>' +
+            '</div>' +
+            '<div class="hint" style="margin-top:7px;text-align:center">كشف المديونية — المنطقة لوحدها أو الإجمالي · نفس أرقام كشف الـ3 الفجر</div>' +
             '</div>' +
             fillNote() +
             (list.length ? '<div class="listplain"><div class="listhead">كل الحركات' +
@@ -5611,6 +5650,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     /* ---------- المقاسات (بالبكسل على صفحة A4) ---------- */
     var W = 794, H = 1123, S = 2, M = 40, GAP = 16, TOP = 80, BOTTOM = 1072;
     var BANDH = 22, ROWH = 24, FS = 19, FS_AMT = 19.5, NUMW = 28, FS_NUM = 14;
+    var SECH = 34, SUMROW = 22, STRIPH = 72, GRANDH = 42;
     var COLW = (W - 2 * M - GAP) / 2;
     var COLS = [{ l: W - M - COLW, r: W - M }, { l: M, r: M + COLW }];
     var FONT = '"PlexPdf", "IBM Plex Sans Arabic", sans-serif';
@@ -5645,7 +5685,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             if (Number(c.balance || 0) <= 0) return false;
             return key === 'all' || c.regionId === key;
         }).map(function (c) {
-            return { name: String(c.name || ''), balance: Number(c.balance || 0), village: String(c.area || areaName[c.areaId] || '') };
+            return { name: String(c.name || ''), balance: Number(c.balance || 0), village: String(c.area || areaName[c.areaId] || ''), grp: String(c.regionId || '') };
         });
         var extra = 900, firstSeen = {};
         list.forEach(function (r) {
@@ -5661,6 +5701,27 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         return list;
     }
 
+    /* أقسام الكشف: الإجمالي بعدين تلا (تلا · بمم · كفر عسكر) بعدين طوخ (طوخ · ميت أبو كوم) */
+    var GLABEL = { r2: 'تلا', r3: 'طوخ', r1: 'تابع جورج' };
+    function sectionsOf(rows) {
+        var out = [];
+        RORDER.forEach(function (k) {
+            var rs = rows.filter(function (r) { return r.grp === k; });
+            if (rs.length) out.push({
+                key: k, label: GLABEL[k] || U.regionName(k) || k, rows: rs,
+                sum: rs.reduce(function (n, r) { return n + Number(r.balance || 0); }, 0)
+            });
+        });
+        var other = rows.filter(function (r) { return RORDER.indexOf(r.grp) < 0; });
+        if (other.length) out.push({
+            key: 'other', label: 'من غير منطقة', rows: other,
+            sum: other.reduce(function (n, r) { return n + Number(r.balance || 0); }, 0)
+        });
+        return out;
+    }
+
+    function blockH(b) { return b.grand !== undefined ? b.h : (b.sec ? SECH : 0) + BANDH + b.rows.length * ROWH; }
+
     function groupsOf(rows) {
         var out = [];
         rows.forEach(function (r) {
@@ -5672,23 +5733,48 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     }
 
     /* ---------- توزيع الأعمدة والصفحات ---------- */
-    function layout(groups, avail) {
-        var pages = [[[], []]], pi = 0, y = TOP;
+    function layout(groups, avail, top1) {
+        var pages = [[[], []]], pi = 0;
+        function curTop() { return pages.length === 1 && top1 ? top1 : TOP; }
+        var y = curTop();
         function newCol() {
             pi++;
             if (pi > 1) { pages.push([[], []]); pi = 0; }
-            y = TOP;
+            y = curTop();
+        }
+        function copy(b, cont, from, to) {
+            from = from || 0;
+            to = (to === undefined ? b.rows.length : to);
+            if (b.grand !== undefined) return { grand: b.grand, count: b.count, h: b.h, rows: [] };
+            return {
+                band: b.band, cont: cont, sec: from === 0 ? b.sec : null,
+                secSum: b.secSum, secCount: b.secCount, rows: b.rows.slice(from, to)
+            };
         }
         groups.forEach(function (g) {
-            var rows = g.rows, need = BANDH + rows.length * ROWH;
-            if (y > TOP && y + need > TOP + avail && need <= avail) newCol();
+            if (g.grand !== undefined) {
+                if (y > curTop() && y + g.h > TOP + avail) newCol();
+                pages[pages.length - 1][pi].push({ grand: g.grand, count: g.count, h: g.h, rows: [] });
+                y += g.h;
+                return;
+            }
+            var rows = g.rows, hdr = g.sec ? SECH : 0;
+            var need = hdr + BANDH + rows.length * ROWH;
+            /* عنوان القسم بينزل مع أول باندة بتاعته — مش يقف لوحده في آخر عمود */
+            if (y > curTop() && y + need > TOP + avail && need <= avail) newCol();
             var i = 0;
             while (i < rows.length) {
-                var room = Math.floor((TOP + avail - y - BANDH) / ROWH);
-                if (room < 1) { newCol(); continue; }
+                var room = Math.floor((TOP + avail - y - BANDH - (i === 0 ? hdr : 0)) / ROWH);
+                if (room < 1) {
+                    if (y > curTop()) { newCol(); continue; }
+                    room = 1;
+                }
                 var take = Math.min(room, rows.length - i);
-                pages[pages.length - 1][pi].push({ band: g.name, cont: i > 0, rows: rows.slice(i, i + take) });
-                y += BANDH + take * ROWH;
+                pages[pages.length - 1][pi].push(copy({
+                    band: g.name, sec: i === 0 ? g.sec : null,
+                    secSum: g.secSum, secCount: g.secCount, rows: rows
+                }, i > 0, i, i + take));
+                y += (i === 0 ? hdr : 0) + BANDH + take * ROWH;
                 i += take;
                 if (i < rows.length) newCol();
             }
@@ -5703,10 +5789,11 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                 return (col || []).reduce(function (s, b) { return s + b.rows.length; }, 0);
             });
             var tot = counts[0] + counts[1];
-            if (tot >= 12 && Math.min(counts[0], counts[1]) < 6) {
+            var hasGrand = pg.some(function (col) { return (col || []).some(function (b) { return b.grand !== undefined; }); });
+            if (!hasGrand && tot >= 12 && Math.min(counts[0], counts[1]) < 6) {
                 var blocks = [];
                 pg.forEach(function (col) { (col || []).forEach(function (b) { blocks.push(b); }); });
-                function h(bs) { return bs.reduce(function (s, b) { return s + BANDH + b.rows.length * ROWH; }, 0); }
+                function h(bs) { return bs.reduce(function (s, b) { return s + blockH(b); }, 0); }
                 var splitAt = null;
                 if (blocks.length >= 2) {
                     var best = null;
@@ -5722,17 +5809,17 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                 var right = [], left = [];
                 if (splitAt) {
                     blocks.slice(0, splitAt).forEach(function (b) { right.push(b); });
-                    blocks.slice(splitAt).forEach(function (b) { left.push({ band: b.band, cont: b.cont, rows: b.rows.slice() }); });
+                    blocks.slice(splitAt).forEach(function (b) { left.push(copy(b, b.cont)); });
                 } else {
                     var keep = Math.ceil(tot / 2), seen = 0;
                     blocks.forEach(function (b) {
                         var rows = b.rows;
-                        if (seen >= keep) left.push({ band: b.band, cont: true, rows: rows });
-                        else if (seen + rows.length <= keep) right.push({ band: b.band, cont: b.cont, rows: rows.slice() });
+                        if (seen >= keep) left.push(copy(b, true));
+                        else if (seen + rows.length <= keep) right.push(copy(b, b.cont));
                         else {
                             var cut = keep - seen;
-                            right.push({ band: b.band, cont: b.cont, rows: rows.slice(0, cut) });
-                            left.push({ band: b.band, cont: true, rows: rows.slice(cut) });
+                            right.push(copy(b, b.cont, 0, cut));
+                            left.push(copy(b, true, cut));
                         }
                         seen += rows.length;
                     });
@@ -5741,8 +5828,8 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                     var out = [];
                     bs.forEach(function (b) {
                         var last = out[out.length - 1];
-                        if (last && last.band === b.band) last.rows = last.rows.concat(b.rows);
-                        else out.push({ band: b.band, cont: b.cont, rows: b.rows.slice() });
+                        if (last && last.band === b.band && !b.sec) last.rows = last.rows.concat(b.rows);
+                        else out.push(copy(b, b.cont));
                     });
                     return out;
                 }
@@ -5765,6 +5852,27 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         ctx.fillText('التاريخ: ' + dateLabel + ' · ' + timeLabel, 260, 58);
         ctx.strokeStyle = C.blue; ctx.lineWidth = 2.25;
         ctx.beginPath(); ctx.moveTo(M, 72); ctx.lineTo(W - M, 72); ctx.stroke();
+    }
+
+    /* شريط الملخّص: تلا · طوخ · الإجمالي — بعرض الصفحة فوق الجدول */
+    function drawStrip(ctx, lines) {
+        var n = lines.length, bw = (W - 2 * M - (n - 1) * GAP) / n, top = TOP + 4;
+        for (var i = 0; i < n; i++) {
+            var ln = lines[i], x = W - M - bw - i * (bw + GAP);
+            ctx.fillStyle = ln.total ? C.blue : C.band;
+            ctx.fillRect(x, top, bw, STRIPH - 8);
+            ctx.strokeStyle = ln.total ? C.blue : C.rule; ctx.lineWidth = 1;
+            ctx.strokeRect(x + 0.5, top + 0.5, bw - 1, STRIPH - 9);
+            ctx.direction = 'rtl'; ctx.textAlign = 'center';
+            ctx.fillStyle = ln.total ? '#fff' : C.dark; ctx.font = '700 13px ' + FONT;
+            ctx.fillText(ln.label, x + bw / 2, top + 20);
+            ctx.direction = 'ltr';
+            ctx.fillStyle = ln.total ? '#fff' : C.red; ctx.font = '700 15px ' + FONT;
+            ctx.fillText(money(ln.sum) + ' ج.م', x + bw / 2, top + 40);
+            ctx.direction = 'rtl';
+            ctx.fillStyle = ln.total ? '#dce8ff' : C.mut; ctx.font = '400 10.5px ' + FONT;
+            ctx.fillText(ln.count + ' عميل', x + bw / 2, top + 55);
+        }
     }
 
     function drawFooter(ctx, pageNo, pages, dateLabel, timeLabel, arch) {
@@ -5818,9 +5926,26 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         var mctx = document.createElement('canvas').getContext('2d');
         mctx.font = '400 ' + FS_NUM + 'px ' + FONT;
         var numGutter = Math.max(NUMW, Math.ceil(mctx.measureText(String(rows.length)).width) + 10);
-        var groups = groupsOf(rows);
+        var secs = sectionsOf(rows);
         var avail = BOTTOM - TOP;
-        var pages = layout(groups, avail);
+        var blocks = [], strip = null, top1 = TOP;
+        if (key === 'all' && secs.length > 1) {
+            var allSum = rows.reduce(function (n, r) { return n + Number(r.balance || 0); }, 0);
+            strip = [{ label: 'الإجمالي', sum: allSum, count: rows.length, total: true }]
+                .concat(secs.map(function (x) { return { label: x.label, sum: x.sum, count: x.rows.length }; }));
+            top1 = TOP + STRIPH + 12;
+        }
+        secs.forEach(function (x) {
+            groupsOf(x.rows).forEach(function (g, i) {
+                if (i === 0) { g.sec = 'إجمالي ' + x.label; g.secSum = x.sum; g.secCount = x.rows.length; }
+                blocks.push(g);
+            });
+        });
+        if (key === 'all' && secs.length > 1) {
+            blocks.push({ grand: rows.reduce(function (n, r) { return n + Number(r.balance || 0); }, 0), count: rows.length, rows: [], h: GRANDH });
+        }
+        if (!blocks.length) blocks = groupsOf(rows);
+        var pages = layout(blocks, avail, top1);
         var t = nowParts();
         var lab = label(key);
         var jpegs = [], n = 0;
@@ -5832,15 +5957,57 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             ctx.scale(S, S);
             ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
             drawHeader(ctx, lab, t.date, t.time);
+            if (p === 0 && strip) drawStrip(ctx, strip);
 
             for (var ci = 0; ci < 2; ci++) {
                 var col = pages[p][ci];
                 if (!col || !col.length) continue;
                 var cc = COLS[ci];
                 var numX = cc.r - 6, nameX = cc.r - numGutter, amtX = cc.l;
-                var y = TOP;
+                var y = (p === 0 ? top1 : TOP);
                 for (var bi = 0; bi < col.length; bi++) {
                     var blk = col[bi];
+                    if (blk.grand !== undefined) {
+                        ctx.fillStyle = C.dark; ctx.fillRect(cc.l, y + 5, COLW, blk.h - 10);
+                        ctx.direction = 'rtl'; ctx.textAlign = 'right';
+                        ctx.fillStyle = '#fff'; ctx.font = '700 16px ' + FONT;
+                        ctx.fillText('الإجمالي العام', cc.r - 8, y + blk.h / 2 + 5);
+                        ctx.direction = 'ltr'; ctx.textAlign = 'left';
+                        ctx.fillStyle = '#fff'; ctx.font = '700 15px ' + FONT;
+                        ctx.fillText(money(blk.grand) + ' ج.م · ' + blk.count + ' عميل', cc.l + 8, y + blk.h / 2 + 5);
+                        y += blk.h;
+                        continue;
+                    }
+                    if (blk.summary) {
+                        var lines = blk.summary;
+                        ctx.strokeStyle = C.rule; ctx.lineWidth = 1.2;
+                        ctx.strokeRect(cc.l, y + 2, COLW, lines.length * SUMROW + 6);
+                        for (var li = 0; li < lines.length; li++) {
+                            var ln = lines[li], yy = y + 2 + (li + 1) * SUMROW - 6;
+                            if (ln.total) { ctx.fillStyle = C.blue; ctx.fillRect(cc.l, y + 2 + li * SUMROW, COLW, SUMROW); }
+                            ctx.direction = 'rtl'; ctx.textAlign = 'right';
+                            ctx.fillStyle = ln.total ? '#fff' : C.dark; ctx.font = '700 14px ' + FONT;
+                            ctx.fillText(ln.label, cc.r - 7, yy);
+                            ctx.direction = 'ltr'; ctx.textAlign = 'left';
+                            ctx.fillStyle = ln.total ? '#fff' : C.red; ctx.font = '700 14px ' + FONT;
+                            ctx.fillText(money(ln.sum) + ' ج.م', cc.l + 6, yy);
+                            ctx.fillStyle = ln.total ? '#e8f0ff' : C.mut; ctx.font = '400 11px ' + FONT;
+                            ctx.fillText(ln.count + ' عميل', cc.l + 6 + 104, yy);
+                        }
+                        y += blk.h;
+                        continue;
+                    }
+                    if (blk.sec) {
+                        ctx.fillStyle = C.blue;
+                        ctx.fillRect(cc.l, y + 3, COLW, SECH - 9);
+                        ctx.direction = 'rtl'; ctx.textAlign = 'right';
+                        ctx.fillStyle = '#fff'; ctx.font = '700 17px ' + FONT;
+                        ctx.fillText(blk.sec, cc.r - 7, y + SECH - 13);
+                        ctx.direction = 'ltr'; ctx.textAlign = 'left';
+                        ctx.fillStyle = '#dce8ff'; ctx.font = '700 12.5px ' + FONT;
+                        ctx.fillText(money(blk.secSum) + ' ج.م · ' + blk.secCount + ' عميل', cc.l + 7, y + SECH - 13);
+                        y += SECH;
+                    }
                     ctx.fillStyle = C.band;
                     ctx.fillRect(cc.l, y, COLW, BANDH - 7);
                     ctx.direction = 'rtl'; ctx.textAlign = 'right';
@@ -5892,6 +6059,8 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     /* كشف المديونية من «تقارير مفصله» — الأرقام من نفس دالة الكشف على السيرفر */
     A.actions.pdfOps = function (d, el) {
         if (A.state.pdfBusy) return;
+        var key = (d && d.region) || 'all';
+        if (!U.isOwner()) key = (U.user() || {}).regionId || '';
         A.state.pdfBusy = true;
         var old = el ? el.innerHTML : '';
         if (el) { el.disabled = true; el.textContent = 'بيتجهّز…'; }
@@ -5908,7 +6077,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                     archived: res.archived || null
                 };
             }
-            return build('all', opt).then(function (r) { return { r: r, fromServer: fromServer }; });
+            return build(key, opt).then(function (r) { return { r: r, fromServer: fromServer }; });
         }).then(function (o) {
             save(o.r.bytes, o.r.name);
             A.toast('الكشف اتحمّل — ' + o.r.rows + ' عميل · ' + o.r.pages + (o.r.pages === 1 ? ' صفحة' : ' صفحتين') +
