@@ -169,6 +169,7 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 .fabrow { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-start; }
 
 /* ---------- شارات ---------- */
+.pill.btnlike { padding: 4px 10px; border-radius: 9px; border: 1px solid rgba(217,83,79,.35); background: #fdecec; font-weight: 800; }
 .pill { display: inline-block; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; font-weight:600; }
 .pill.give { background: var(--red-soft); color: var(--red); }
 .pill.take { background: var(--blue-soft); color: var(--blue-d); }
@@ -239,6 +240,7 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 .toast { position: fixed; bottom: calc(var(--bar) + 20px); left: 50%; transform: translateX(-50%); background: #2b2f36; color: #fff;
   padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 90; max-width: 88vw; text-align: center; }
 .toast[hidden] { display: none; }
+.banner.stale { background:#fff3d6; color:#7a5200; border-bottom:1px solid #f0d9a8; font-weight:700 }
 .banner { background: #fff7e2; color: #8a6a12; font-size: 12.5px; padding: 8px 14px; text-align: center; border-bottom: 1px solid #f3e6bf; }
 .banner button { background: none; border: 0; color: #8a6a12; font-weight:700; text-decoration: underline; }
 .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--ink-2); background: #f5f7fa; border-radius: 8px; padding: 2px 7px; margin-inline-start: 4px; }
@@ -468,9 +470,9 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 .kbox{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;background:var(--blue-soft);border-radius:16px;padding:0 14px;height:54px}
 .kbox input{flex:1 1 auto;min-width:0;width:100%;border:0;background:none;outline:none;font-size:17px;color:var(--ink)}
 .kbox .kico{color:var(--blue);display:flex}
-.krep{flex:0 0 auto;width:56px;height:54px;border-radius:16px;border:0;background:var(--blue-soft);color:var(--blue-d);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 3px;font-family:inherit}
+.krep{flex:0 0 auto;min-width:56px;width:auto;padding-left:8px;padding-right:8px;height:54px;border-radius:16px;border:0;background:var(--blue-soft);color:var(--blue-d);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 3px;font-family:inherit}
 .krep .krepic{display:flex;color:var(--blue)}
-.krep .kreplb{font-size:9px;font-weight:700;line-height:1.05;text-align:center}
+.krep .kreplb{font-size:10px;font-weight:700;line-height:1.05;text-align:center;white-space:nowrap}
 .krep:active{transform:scale(.97)}
 
 .fshead{display:flex;align-items:center;gap:10px;margin-bottom:6px}
@@ -832,7 +834,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v5 · 25/12 05:15';
+    var BUILD_STAMP = 'v6 · 25/12 05:26';
 
     var App = {
         endpoint: '',
@@ -1694,6 +1696,14 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     }
     App.checkAlarm = checkAlarm;
     setInterval(checkAlarm, 60000);
+    /* مزامنة دورية: الأرقام مبتقدمش على الشاشة */
+    setInterval(function () {
+        try {
+            if (!App.state.token || !App.state.online) return;
+            if ((App.state.queue || []).length) return;
+            sync().then(function () { render(); }).catch(function () {});
+        } catch (e) {}
+    }, 90000);
 
     /* تنفيذ عملية كتابة: أونلاين على طول، أوفلاين في الطابور */
     function opId() { return 'op-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8); }
@@ -1947,8 +1957,20 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
 
     function banner() {
         var n = pending();
+        /* بيانات قديمة: آخر تحديث من أكتر من دقيقتين */
+        var staleBar = '';
+        try {
+            var lsIso = LS.get('dl.lastSync', '');
+            var age = lsIso ? (Date.now() - Date.parse(lsIso)) : 0;
+            if (App.state.online && lsIso && age > 120000) {
+                var d0 = new Date(lsIso);
+                var hh = ('0' + d0.getHours()).slice(-2) + ':' + ('0' + d0.getMinutes()).slice(-2);
+                staleBar = '<div class="banner stale"><span>البيانات دي من آخر تحديث ' + esc(hh) + '</span>' +
+                    '<button data-act="retry">حدّث دلوقتي</button></div>';
+            }
+        } catch (e) {}
         if (App.state.online) {
-            if (!n) return '';
+            if (!n) return staleBar;
             return '<div class="banner">' + n + ' عملية لسه مستنية المزامنة — محفوظة على الموبايل وهتترفع لوحدها' +
                 ' <button data-act="retry">زامن دلوقتي</button></div>';
         }
@@ -2322,7 +2344,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         return '<button class="card" style="width:calc(100% - 28px);margin:0 14px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line)" data-act="go" data-route="today">' +
             '<span style="text-align:right"><span style="font-weight:700;font-size:15px">النهاردة</span>' +
             '<span class="muted" style="display:block">' + due.length + ' عميل مطلوب منهم ' + A.fmt(total) + ' ' + A.cur + '</span></span>' +
-            '<span>' + (late.length ? '<span class="pill give">متأخر ' + late.length + '</span>' : '') +
+            '<span>' + (late.length ? '<span class="pill give btnlike">متأخر ' + late.length + '</span>' : '') +
             '<span class="muted" style="margin-inline-start:6px">›</span></span></button>';
     }
 
@@ -2331,7 +2353,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         var late = open.filter(function (r) { return String(r.dueDate || '') < A.todayStr(); });
         return '<button class="card" style="width:calc(100% - 28px);margin:0 14px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line)" data-act="go" data-route="requests">' +
             '<span style="font-weight:600;display:flex;align-items:center;gap:6px">' + A.ic('request', 18) + ' طلبات مفتوحة <span style="color:var(--blue-d)">' + open.length + '</span>' +
-            (late.length ? ' <span class="pill give">متأخر ' + late.length + '</span>' : '') + '</span>' +
+            (late.length ? ' <span class="pill give btnlike">متأخر ' + late.length + '</span>' : '') + '</span>' +
             '<span class="muted">عرض ›</span></button>';
     }
 
@@ -2584,7 +2606,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             '<button class="krep" data-act="go" data-route="ops" aria-label="تقارير مفصله"><span class="krepic">' + A.ic('report', 19) + '</span><span class="kreplb">تقارير مفصله</span></button>' +
             '</div>' +
             (isOwner() ? '' : collectorPendingLine()) +
-            '<div class="rows' + (q ? ' search' : '') + '">' + rows + '</div>' +
+            '<div class="rows' + (q ? ' search' : '') + '" style="padding-bottom:96px">' + rows + '</div>' +
             (isOwner() ? '<button class="addpill" data-act="newClient">' + A.ic('plus', 18) + ' إضافة عميل</button>' : '') +
             bottombar('home');
     };
@@ -2727,12 +2749,13 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         }).join('');
 
         var subBits = [];
+        /* اسم المنطقة قبل ما نستخدمه في سطر العميل */
+        var regName = '';
+        (D().regions || []).forEach(function (r) { if (r.id === c.regionId) regName = r.name || ''; });
         var placeName = regName || c.area || '';
         if (placeName && !A.hasPlace(c.name, placeName)) subBits.push(placeName);
         if (A.machinesOf(c).length) subBits.push('مكنة ' + A.machinesText(c));
         var tel = c.phone ? String(c.phone).replace(/[^\d+]/g, '') : '';
-        var regName = '';
-        (D().regions || []).forEach(function (r) { if (r.id === c.regionId) regName = r.name || ''; });
         return '<div class="khead' + (isOwner() ? ' haspen' : '') + '">' +
             '<div class="knav">' +
             '<button class="kback" data-act="go" data-route="home">' + A.ic('back', 26) + '<span>رجوع</span></button>' +
@@ -3390,6 +3413,31 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     }
 
     /* ================= تقارير مفصله: كل حركة بوقتها ================= */
+    /* سجل التعديلات: مين عدّل/مسح إيه، وامتى، والمبلغ قبل وبعد */
+    A.views.audit = function () {
+        var rows = (A.state.audit || []);
+        function amt(o) {
+            if (!o) return '';
+            var v = o.amount !== undefined ? o.amount : '';
+            var k = o.kind === 'give' ? 'أعطيت' : o.kind === 'collect' ? 'تحصيل' : o.kind === 'take' ? 'أخذت' : (o.kind || '');
+            return (v === '' ? '' : A.fmt(v) + ' ج.م') + (k ? ' · ' + k : '');
+        }
+        var body = rows.length ? rows.map(function (r) {
+            var d = new Date(r.at);
+            var when = ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + ' · ' +
+                       ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+            var act = r.action === 'update' ? 'تعديل' : r.action === 'delete' ? 'مسح' : r.action === 'restore' ? 'استرجاع' : r.action === 'purge' ? 'حذف نهائي' : 'إضافة';
+            var before = amt(r.before), after = amt(r.after);
+            var diff = (r.action === 'update' && before !== after) ? '<div class="osub" style="color:var(--red)">من ' + before + ' ← ' + after + '</div>' : '';
+            return '<div class="orow"><span class="omid"><span class="onm">' + A.esc(r.user || 'مستخدم') + ' · ' + act +
+                '</span><span class="osub">' + when + (r.name ? ' · ' + A.esc(r.name) : '') + '</span>' + diff + '</span>' +
+                '<span class="oamt">' + A.esc(after || before || '') + '</span></div>';
+        }).join('') : '<div class="card"><div class="empty">مفيش تعديلات مسجلة</div></div>';
+        return A.khead('سجل التعديلات', 'reports') +
+            '<div class="wrap"><div class="card"><h3>آخر التعديلات والحذف</h3>' + body + '</div>' +
+            '<div class="onote">كل تعديل أو مسح أو استرجاع على حركة أو عميل — مين عمله وامتى والمبلغ قبل وبعد.</div></div>';
+    };
+
     A.views.ops = function () {
         var d = U.D();
         var users = {};
@@ -3510,8 +3558,14 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                 '</button>';
         }).join('');
         var pickTotal = list.reduce(function (n, t) { return n + Number(t.amount || 0); }, 0);
+        if (!A.state.auditLoaded) {
+            A.state.auditLoaded = true;
+            A.api('audit', {}).then(function (r) { A.state.audit = (r && r.audit) || []; A.render(); }).catch(function () {});
+        }
         return A.khead('تقارير مفصله', 'reports') +
+            '<div class="wrap" style="padding-bottom:0"><button class="btn soft" data-act="go" data-route="audit">سجل التعديلات</button></div>' +
             '<div class="wrap">' + fillNote() +
+            sumCard +
             (list.length ? '<div class="listplain"><div class="listhead">كل الحركات' +
                 ' <small class="muted">· ' + list.length + ' حركة</small></div>' +
                 rows + '</div>' +
@@ -5284,7 +5338,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         }
 
         return '<div class="pagehead"><button class="back" data-act="go" data-route="more">رجوع</button><h1>عهد المحصلين</h1></div>' +
-            '<div class="rows">' + list + '</div>' + '<div class="wrap">' + detail + '</div>';
+            '<div class="rows" style="padding-bottom:120px">' + list + '</div>' + '<div class="wrap">' + detail + '</div>';
     };
 
     A.actions.custodyFor = function (d) {
