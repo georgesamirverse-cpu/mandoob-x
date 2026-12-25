@@ -839,7 +839,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v12 · 25/12 05:40';
+    var BUILD_STAMP = 'v13 · 25/12 05:46';
 
     var App = {
         endpoint: '',
@@ -1930,7 +1930,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         var rejBar = rj ? '<div class="qbar rejbar"><span>عمليات مرفوضة (' + rj + ')</span>' +
             '<button data-act="showRejected">شوف السبب</button></div>' : '';
         if (!n) return rejBar;
-        return rejBar + '<div class="qbar"><span>في انتظار المزامنة (' + n + ')</span>' +
+        return rejBar + '<div class="qbar"><span>' + n + ' حركة لسه متحفظة على الموبايل — هتترفع أول ما النت يرجع</span>' +
             '<button data-act="retry">زامن دلوقتي</button></div>';
     }
     App.queueBar = queueBar;
@@ -1985,7 +1985,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         } catch (e) {}
         if (App.state.online) {
             if (!n) return staleBar;
-            return '<div class="banner">' + n + ' عملية لسه مستنية المزامنة — محفوظة على الموبايل وهتترفع لوحدها' +
+            return '<div class="banner">' + n + ' حركة لسه متحفظة على الموبايل — هتترفع أول ما النت يرجع' +
                 ' <button data-act="retry">زامن دلوقتي</button></div>';
         }
         var ls = lastSyncText();
@@ -3575,7 +3575,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             var when = (A.fullDate(t.date) || '') + (A.moveTime(t) ? ' · ' + A.moveTime(t) : '');
             var rn = regName[t.regionId] || '';
             /* علامة صغيرة على السطر: دايرة حمرا طول ما الحركة ما وصلتش السيرفر، وبتختفي أول ما تتحفظ */
-            var mark = (t._queued || t._pending) ? '<span class="qdot" title="لسه ما اتحفظتش"></span>'
+            var mark = (t._queued || t._pending) ? '<span class="kpend">لسه على الموبايل</span>'
                 : (t._failed ? '<span class="qdot qfail" title="مرفوضة — محتاجة مراجعة">!</span>' : '');
             return '<button type="button" class="orow orowbtn" data-act="moveActions" data-id="' + t.id + '">' +
                 mark +
