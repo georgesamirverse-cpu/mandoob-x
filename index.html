@@ -832,7 +832,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v4 · 25/12 05:10';
+    var BUILD_STAMP = 'v5 · 25/12 05:15';
 
     var App = {
         endpoint: '',
@@ -1372,6 +1372,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     function mergeDelta(res, opts) {
         var d = App.state.data;
         if (!d) return false;
+        if (res && res.archived) d.archived = res.archived;
         var partial = !!(opts && opts.partial);
         MERGE.forEach(function (ent) {
             var incoming = res[ent];
@@ -4263,6 +4264,31 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         if (!isOwner()) return A.toast('تعديل بيانات العميل للمالك بس');
         clientForm(U.clientById(d.id));
     };
+    /* أرشفة عميل: تأكيد واضح بالمبلغ اللي هيتخفي من الإجمالي قبل أي حاجة */
+    function archiveClientConfirm(c) {
+        if (!c) return;
+        var bal = Number(c.balance || 0);
+        var line;
+        if (bal > 0) line = 'هيتخفي رصيد ' + A.fmt(bal) + ' ' + A.cur + ' من الإجمالي — العميل وحركاته هيروحوا للأرشيف.';
+        else if (bal < 0) line = 'هيتخفي رصيد دائن ' + A.fmt(-bal) + ' ' + A.cur + ' من الإجمالي — العميل وحركاته هيروحوا للأرشيف.';
+        else line = 'رصيد العميل صفر — الإجمالي مش هيتغيّر.';
+        A.openSheet('<div class="sheetbody"><h3>أرشفة ' + A.esc(c.name || 'العميل') + '؟</h3>' +
+            '<div class="hint" style="font-weight:700">' + line + '</div>' +
+            '<div class="hint2">حركاته بتختفي من كل التقارير، وبترجع معاه لو رجّعته من السلة. مفيش أي حركة بتتمسح.</div>' +
+            '</div><div class="sheetfoot"><div class="btnrow" style="margin:0 0 4px">' +
+            '<button class="btn danger" id="a-yes">أرشف العميل</button>' +
+            '<button class="btn soft" data-act="closeSheetBtn">إلغاء</button>' +
+            '</div></div>', function () {
+                var y = document.getElementById('a-yes');
+                if (y) y.onclick = function () {
+                    A.closeSheet();
+                    deleteRecord('clients', c.id);
+                    A.toast('اتنقل للأرشيف — حركاته ورصيده معاه');
+                };
+            });
+    }
+    A.archiveClientConfirm = archiveClientConfirm;
+
     /* تعديل الاسم بس — مبيلمسش الرصيد ولا رقم المكنة ولا بيعمل عميل جديد */
     A.actions.renameClient = function (d) {
         if (!isOwner()) return A.toast('تعديل الاسم للمالك بس');
@@ -4294,12 +4320,9 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                 var arch = document.getElementById('f-arch');
                 var yes = document.getElementById('f-yes');
                 var no = document.getElementById('f-no');
-                if (arch) arch.onclick = function () { box.hidden = false; };
+                if (arch) arch.onclick = function () { archiveClientConfirm(c); };
                 if (no) no.onclick = function () { box.hidden = true; };
-                if (yes) yes.onclick = function () {
-                    deleteRecord('clients', c.id);
-                    A.toast('اتنقل للأرشيف — حركاته ورصيده زي ما هم');
-                };
+                if (yes) yes.onclick = function () { archiveClientConfirm(c); };
             });
     };
 
@@ -4358,7 +4381,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                     saveRecord('clients', rec, null, done);
                 });
                 var del = document.getElementById('f-del');
-                if (del) del.onclick = function () { deleteRecord('clients', c.id); };
+                if (del) del.onclick = function () { archiveClientConfirm(c); };
             });
     }
 
@@ -5507,7 +5530,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         ctx.beginPath(); ctx.moveTo(M, 72); ctx.lineTo(W - M, 72); ctx.stroke();
     }
 
-    function drawFooter(ctx, pageNo, pages, dateLabel, timeLabel) {
+    function drawFooter(ctx, pageNo, pages, dateLabel, timeLabel, arch) {
         ctx.strokeStyle = '#e6ebf2'; ctx.lineWidth = 0.75;
         ctx.beginPath(); ctx.moveTo(M, 1089); ctx.lineTo(W - M, 1089); ctx.stroke();
         ctx.fillStyle = C.mut; ctx.font = '400 10.5px ' + FONT;
@@ -5515,6 +5538,13 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         ctx.fillText('اتعمل من تطبيق مندوب X — ' + dateLabel + ' ' + timeLabel, W - M, 1103);
         ctx.direction = 'ltr'; ctx.textAlign = 'left';
         ctx.fillText(pageNo + ' / ' + pages, M, 1103);
+        /* الأرشيف باين: أي رصيد مختفي مش بيغيب عن الكشف */
+        if (pageNo === 1 && arch && Number(arch.clients || 0) > 0) {
+            ctx.direction = 'rtl'; ctx.textAlign = 'center';
+            ctx.fillStyle = C.mut; ctx.font = '400 10.5px ' + FONT;
+            ctx.fillText('مؤرشف: ' + Number(arch.clients || 0) + ' عميل — إجمالي ' + money(Number(arch.total || 0)) + ' ج.م',
+                         W / 2, 1084);
+        }
     }
 
     function label(key) {
@@ -5598,7 +5628,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                     }
                 }
             }
-            drawFooter(ctx, p + 1, pages.length, t.date, t.time);
+            drawFooter(ctx, p + 1, pages.length, t.date, t.time, (U.D() || {}).archived || null);
             var blob = await new Promise(function (r) { cv.toBlob(r, 'image/jpeg', 0.92); });
             jpegs.push({ bytes: new Uint8Array(await blob.arrayBuffer()), w: cv.width, h: cv.height });
         }
