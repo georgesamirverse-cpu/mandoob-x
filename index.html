@@ -832,7 +832,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v3 · 25/12 05:05';
+    var BUILD_STAMP = 'v4 · 25/12 05:10';
 
     var App = {
         endpoint: '',
@@ -1304,6 +1304,68 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     function pending() { return App.state.queue.length; }
     App.pending = pending;
 
+    /* رفض نهائي من السيرفر (صلاحية/تحقق): العملية بتتقفل وتتعرض بسببها — مش بتفضل تتعاد للأبد */
+    var PERM_CODES = ['denied','badref','badamount','badname','badregion','badrequest','notfound','unauthorized','auth'];
+    function isPermanent(err) {
+        var c = (err && err.code) || '';
+        return PERM_CODES.indexOf(c) >= 0;
+    }
+    function rejectedList() {
+        if (!App.state.rejected) {
+            try { App.state.rejected = LS.get('dl.rejected', []) || []; } catch (e) { App.state.rejected = []; }
+        }
+        return App.state.rejected;
+    }
+    App.rejectedList = rejectedList;
+    function rejectOp(op, err) {
+        try {
+            var rej = rejectedList();
+            var msg = (err && (err.message || err.code)) || 'مرفوضة من السيرفر';
+            var rec = op && op.payload && op.payload.record;
+            var cid = (rec && rec.clientOpId) || '';
+            var ent = (op && op.payload && op.payload.entity) || '';
+            rej.push({ reason: msg, at: Date.now(), clientOpId: cid, entity: ent,
+                       amount: (rec && rec.amount) || '', kind: (rec && rec.kind) || '', id: (rec && rec.id) || '' });
+            while (rej.length > 50) rej.shift();
+            LS.set('dl.rejected', rej);
+            if (cid) {
+                MERGE_ENTITIES.forEach(function (e2) {
+                    (App.state.data && App.state.data[e2] || []).forEach(function (r) {
+                        if (r && r.clientOpId === cid) { r._queued = false; r._pending = false; r._rejected = true; r._rejectReason = msg; }
+                    });
+                });
+            }
+        } catch (e) {}
+        if (App.toast) App.toast('عملية اترفضت: ' + ((err && err.message) || 'مرفوضة'));
+        render();
+    }
+    App.actions = App.actions || {};
+    App.actions.showRejected = function () {
+        var rej = rejectedList();
+        if (!rej.length) return App.toast('مفيش عمليات مرفوضة');
+        var rows = rej.map(function (r, i) {
+            return '<div class="kva"><span class="k">' + App.esc(r.reason || 'مرفوضة') +
+                '<small class="muted"> · ' + (r.amount ? App.fmt(r.amount) + ' ج.م' : (r.entity || '')) +
+                ' · ' + new Date(r.at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + '</small></span>' +
+                '<span class="v"><button class="btn soft" data-rej="' + i + '" style="padding:4px 10px">مسح</button></span></div>';
+        }).join('');
+        App.openSheet('<div class="sheetbody"><h3>عمليات مرفوضة (' + rej.length + ')</h3>' +
+            '<div class="hint">دي عمليات السيرفر رفضها نهائي — مش هتترفع تاني. شوف السبب ومسحها.</div>' +
+            rows + '</div><div class="sheetfoot"><div class="btnrow" style="margin:0 0 4px">' +
+            '<button class="btn soft" data-act="closeSheetBtn">تمام</button></div></div>', function (panel) {
+                panel.querySelectorAll('[data-rej]').forEach(function (b) {
+                    b.onclick = function () {
+                        var i = Number(b.getAttribute('data-rej'));
+                        var rj = rejectedList();
+                        rj.splice(i, 1);
+                        LS.set('dl.rejected', rj);
+                        App.closeSheet();
+                        if (App.actions.showRejected) App.actions.showRejected();
+                    };
+                });
+            });
+    };
+
     /* ---------- مزامنة بالفرق (v175) ---------- */
     var CURSOR = 'dl.syncCursor';
     var MERGE = ['clients', 'transactions', 'suppliers', 'supplierTx', 'cashbook', 'custody'];
@@ -1525,8 +1587,14 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                     flushing = false;
                     throw err;
                 }
-                /* العملية مابتترميش أبدًا: بتفضل في الطابور، بتتنقل لآخره مع سبب الرفض،
-                   والباقي بيكمل. بتتحاول تاني في المزامنة اللي بعدها. */
+                /* رفض نهائي (صلاحية/تحقق): بتتقفل وتتعرض بسببها — مش بتفضل تتعاد كل مزامنة */
+                if (isPermanent(err)) {
+                    q.shift(); saveQueue();
+                    deadOp(op, err);
+                    rejectOp(op, err);
+                    return step();
+                }
+                /* فشل مؤقت (شبكة/سيرفر): بتفضل في الطابور، بتتنقل لآخره، والباقي بيكمل */
                 op.tries = (op.tries || 0) + 1;
                 op.lastError = (err && (err.message || err.code)) || 'error';
                 op.lastTryAt = Date.now();
@@ -1833,8 +1901,11 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     /* شريط الطابور: باين على طول طول ما فيه حركات مستنية المزامنة */
     function queueBar() {
         var n = (App.state.queue || []).length;
-        if (!n) return '';
-        return '<div class="qbar"><span>في انتظار المزامنة (' + n + ')</span>' +
+        var rj = rejectedList().length;
+        var rejBar = rj ? '<div class="qbar rejbar"><span>عمليات مرفوضة (' + rj + ')</span>' +
+            '<button data-act="showRejected">شوف السبب</button></div>' : '';
+        if (!n) return rejBar;
+        return rejBar + '<div class="qbar"><span>في انتظار المزامنة (' + n + ')</span>' +
             '<button data-act="retry">زامن دلوقتي</button></div>';
     }
     App.queueBar = queueBar;
@@ -2320,7 +2391,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         return '<div class="card pendbox"><h3>مستنية ترحيل من المحصلين</h3>' + rows +
             '<div class="kva tot"><span class="k">الإجمالي</span><span class="v">' + amount(p.amount) + ' ' + A.cur + '</span></div>' +
             '<div class="muted">آخر ترحيل: ' + last + ' — الحركات دي مش داخلة في أرقامك لسه.</div>' +
-            '<button class="btn" data-act="transferConfirm" style="margin-top:10px">ترحيل تحصيل العملاء</button></div>';
+            '</div>';
     }
 
     /* حركات المحصلين اللي لسه مستنية الترحيل: مبتظهرش في أرقام المالك ولا في التقارير قبل الترحيل */
@@ -2650,7 +2721,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                 '<span class="kend ' + cls + '">' +
                 '<span class="kamt">' + A.fmt(t.amount) + ' <span class="kcur">' + A.cur + '</span></span>' +
                 '<span class="klbl">' + lbl + '</span>' +
-                ((t._queued) ? '<span class="kpend">متحفظ على الموبايل</span>' : ((t._pending && (Date.now() - (t._pendingAt || 0) > 1500)) ? '<span class="kpend">بيتحفظ…</span>' : (t._failed ? '<span class="kfail">مش محفوظ</span>' : ''))) +
+                ((t._rejected) ? '<span class="kfail">مرفوضة: ' + A.esc(t._rejectReason || '') + '</span>' : ((t._queued) ? '<span class="kpend">متحفظ على الموبايل</span>' : ((t._pending && (Date.now() - (t._pendingAt || 0) > 1500)) ? '<span class="kpend">بيتحفظ…</span>' : (t._failed ? '<span class="kfail">مش محفوظ</span>' : '')))) +
                 '</span></button>';
         }).join('');
 
