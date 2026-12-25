@@ -834,7 +834,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v6 · 25/12 05:26';
+    var BUILD_STAMP = 'v7 · 25/12 05:28';
 
     var App = {
         endpoint: '',
@@ -2413,19 +2413,23 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         var last = D().lastPost ? A.esc(new Date(D().lastPost).toLocaleString('ar-EG', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) : 'لسه محصلش';
         return '<div class="card pendbox"><h3>مستنية ترحيل من المحصلين</h3>' + rows +
             '<div class="kva tot"><span class="k">الإجمالي</span><span class="v">' + amount(p.amount) + ' ' + A.cur + '</span></div>' +
-            '<div class="muted">آخر ترحيل: ' + last + ' — الحركات دي مش داخلة في أرقامك لسه.</div>' +
+            '<div class="muted">آخر ترحيل: ' + last + ' — الحركات دي داخلة في الأرقام، ومعلّمة «مستنية ترحيل» لحد ما ترحّلها.</div>' +
             '</div>';
     }
 
     /* حركات المحصلين اللي لسه مستنية الترحيل: مبتظهرش في أرقام المالك ولا في التقارير قبل الترحيل */
     function isHiddenMove(t) {
-        if (!isOwner() || !t || t.postedAt) return false;
-        var us = (D().users || []);
-        for (var i = 0; i < us.length; i++) {
-            if (us[i].id === t.createdBy) return us[i].role === 'collector';
-        }
+        /* مفيش مبلغ بيغيّر رصيد ومش ظاهر: حركة المحصل بتظهر في الدفتر فورًا */
         return false;
     }
+    /* حركة محصل لسه مستنية ترحيل — للعلامة بس */
+    function isPendingPost(t) {
+        if (!t || t.postedAt) return false;
+        var us = (D().users || []);
+        for (var i = 0; i < us.length; i++) if (us[i].id === t.createdBy) return us[i].role === 'collector';
+        return false;
+    }
+    A.isPendingPost = isPendingPost;
     A.isHiddenMove = isHiddenMove;
 
     /* المحصل: تقاريره بتعدّ شغله هو بس — حركات المالك (أعطيت/أخذت) مش بتتحسب في تقاريره */
@@ -3279,7 +3283,8 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         var body = p.count
             ? xferRows(p, true) +
               '<div class="kva tot"><span class="k">المستني ترحيل</span><span class="v">' + amount(p.amount) + ' ' + A.cur + '</span></div>' +
-              '<div class="muted" style="margin-top:8px">بيتنقل من منطقة المحصل للرئيسي مرة واحدة. اللي اترحّل قبل كده مش بيتنقل تاني.' +
+              '<button class="btn" data-act="transferConfirm" style="margin-top:10px">ترحيل تحصيل العملاء</button>' +
+            '<div class="muted" style="margin-top:8px">بيتنقل من منطقة المحصل للرئيسي مرة واحدة. اللي اترحّل قبل كده مش بيتنقل تاني.' +
               (lastPostLine() ? '<br>' + lastPostLine() : '') + '</div>'
             : '<div class="empty">مفيش تحصيل مستني ترحيل</div>' +
               '<div class="muted">أي تحصيل يسجله محصل بيقف هنا لحد ما ترحّله بإيدك.</div>';
@@ -3552,8 +3557,9 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                 : (t._failed ? '<span class="qdot qfail" title="مرفوضة — محتاجة مراجعة">!</span>' : '');
             return '<button type="button" class="orow orowbtn" data-act="moveActions" data-id="' + t.id + '">' +
                 mark +
-                '<span class="omid"><span class="onm">' + A.esc(clients[t.clientId] || 'عميل محذوف') + '</span>' +
-                '<span class="osub">' + A.esc(when) + (rn ? ' · ' + A.esc(rn) : '') + '</span></span>' +
+                '<span class="omid"><span class="onm">' + A.esc(clients[t.clientId] || 'عميل محذوف') +
+                (A.isPendingPost(t) ? ' <span class="pill give btnlike" style="font-size:10px">مستنية ترحيل</span>' : '') + '</span>' +
+                '<span class="osub">' + A.esc(when) + (rn ? ' · ' + A.esc(rn) : '') + (t.createdBy ? ' · ' + A.esc(userName(t.createdBy)) : '') + '</span></span>' +
                 '<span class="oamt ' + (CLS[t.kind] || 'd') + '">' + A.fmt(t.amount) + ' <small>' + A.cur + '</small></span>' +
                 '</button>';
         }).join('');
