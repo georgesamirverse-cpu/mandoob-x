@@ -430,8 +430,11 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 
 .errbar { position:sticky; top:0; z-index:45; background:#a32b2b; color:#fff; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; font-weight:600; font-size:13px; }
 .errbar button { background:rgba(255,255,255,.18); color:#fff; border:0; border-radius:10px; padding:7px 11px; font-family:inherit; font-weight:700; }
-.qbar { position:sticky; top:0; z-index:44; background:#b7791f; color:#fff; padding:11px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; font-weight:700; font-size:13px; }
-.qbar button { background:rgba(255,255,255,.2); color:#fff; border:0; border-radius:10px; padding:7px 12px; font-family:inherit; font-weight:700; }
+.qbar { position:sticky; top:0; z-index:44; background:#fff; color:#1b4f9c; border-bottom:1.5px solid #2d7df0; padding:11px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; font-weight:700; font-size:13px; }
+.qbar span { flex:1; line-height:1.45; }
+.qbar button { white-space:nowrap; flex:0 0 auto; background:#eaf2fe; color:#1b4f9c; border:1px solid #bcd6fb; border-radius:10px; padding:7px 12px; font-family:inherit; font-weight:700; }
+.qbar.rejbar { background:#fff7e6; color:#8a5a00; border-bottom:1.5px solid #f0d9a8; }
+.qbar.rejbar button { background:#fdeccd; color:#8a5a00; border-color:#f0d9a8; }
 .qdot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#e53935; margin-left:8px; flex:0 0 auto; }
 .qdot.qfail { width:15px; height:15px; font-size:10px; line-height:15px; color:#fff; text-align:center; font-weight:700; }
 
@@ -839,7 +842,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v13 · 25/12 05:46';
+    var BUILD_STAMP = 'v14 · 25/12 05:57';
 
     var App = {
         endpoint: '',
@@ -2140,8 +2143,17 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
 
     App.actions.go = function (d) { App.go(d.route, d.id); };
     App.actions.retry = function () {
+        /* «زامن دلوقتي» والنت مقطوع: لازم يقول للمستخدم إن مفيش نت — مش يعدي في صمت */
+        var noNet = (navigator.onLine === false);
         App.state.online = true;
-        flush().catch(function () {}).then(function () { return sync(); }).then(function () { render(); });
+        return flush().catch(function () {}).then(function () { return sync(); }).then(function (ok) {
+            if (noNet || ok === false || App.state.online === false) {
+                App.toast('مفيش نت دلوقتي — الحركات محفوظة على الموبايل وهتترفع لوحدها أول ما النت يرجع');
+            } else {
+                App.toast('اتزامن — كل حاجة محدّثة');
+            }
+            render();
+        });
     };
 
     /* ---------- الإقلاع ---------- */
