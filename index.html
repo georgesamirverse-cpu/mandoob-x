@@ -844,7 +844,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v18 · 25/12 13:42';
+    var BUILD_STAMP = 'v19 · 25/12 15:22';
 
     var App = {
         endpoint: '',
@@ -2630,19 +2630,12 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         }
         rows = rows || '<div class="empty">مفيش عملاء' + (q ? ' بالاسم ده' : '') + ' — اضغط «إضافة عميل»</div>';
 
-        var iconRow = '<div class="icrow">' +
-            '<div class="icgrp"></div>' +
-            '<div class="icgrp">' +
-            '<button class="icell" data-act="go" data-route="reports"><span class="ibox">' + A.ic('chart', 26) + '</span><span class="ilb">التقارير</span></button>' +
-            '<button class="icell" data-act="toggleAmounts"><span class="ibox">' + (hidden() ? A.ic('eye') : A.ic('eyeoff')) + '</span><span class="ilb">إخفاء</span></button>' +
-            '</div></div>';
         return '<div class="totals first">' +
             '<div class="figs">' +
             '<div class="fig red"><span class="lbl">مدين</span><span class="val">' + amount(t.given) + ' <small>' + A.cur + '</small></span></div>' +
             '<div class="fig green"><span class="lbl">دائن</span><span class="val">' + amount(t.taken) + ' <small>' + A.cur + '</small></span></div>' +
             '</div>' +
             '</div>' +
-            iconRow +
             (!isOwner() ? collectorDayCard() : '') +
             '<div class="sec"><h2>العملاء <span id="home-count">(' + list.length + ')</span></h2>' +
             (isOwner() ? '<span class="muted">' + A.esc(d.regionName || 'كل المناطق') + '</span>' : '') + '</div>' +
