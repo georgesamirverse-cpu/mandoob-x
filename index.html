@@ -834,7 +834,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v9 · 25/12 05:29';
+    var BUILD_STAMP = 'v10 · 25/12 05:36';
 
     var App = {
         endpoint: '',
@@ -1332,9 +1332,17 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             LS.set('dl.rejected', rej);
             if (cid) {
                 MERGE_ENTITIES.forEach(function (e2) {
-                    (App.state.data && App.state.data[e2] || []).forEach(function (r) {
-                        if (r && r.clientOpId === cid) { r._queued = false; r._pending = false; r._rejected = true; r._rejectReason = msg; }
-                    });
+                    var list = (App.state.data && App.state.data[e2]) || [];
+                    for (var i = list.length - 1; i >= 0; i--) {
+                        var r = list[i];
+                        if (r && r.clientOpId === cid) {
+                            /* مفيش مبلغ مرفوض بيفضل محسوب: نشيله ونرجّع الرصيد */
+                            if ((e2 === 'transactions' || e2 === 'supplierTx') && typeof adjustBalance === 'function') {
+                                try { adjustBalance(e2, r, -1); } catch (e3) {}
+                            }
+                            list.splice(i, 1);
+                        }
+                    }
                 });
             }
         } catch (e) {}
@@ -1848,8 +1856,9 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                     if (opts.onDone) opts.onDone(err);
                     throw err;
                 }
-                /* رفض حقيقي من السيرفر (صلاحية/تحقق): مبتتحفظش ومش بتدخل الطابور */
-                localFail(entity, local);
+                /* رفض نهائي من السيرفر: الحركة تتشال من الشاشة ومن الرصيد المحلي فورًا */
+                if (isPermanent(err)) { localRevert(entity, local); rejectOp({ payload: payload }, err); }
+                else localFail(entity, local);
                 if (opts.onDone) opts.onDone(err);
                 throw err;
             });
@@ -3077,7 +3086,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             chips = '<div class="chips">' +
                 '<button class="chip' + (!pick ? ' on' : '') + '" data-act="pdfPick" data-region="">الإجمالي</button>' +
                 regs.map(function (r) {
-                    return '<button class="chip' + (pick === r.id ? ' on' : '') + '" data-act="pdfPick" data-region="' + r.id + '">محصل ' + A.esc(r.name) + '</button>';
+                    return '<button class="chip' + (pick === r.id ? ' on' : '') + '" data-act="pdfPick" data-region="' + r.id + '">' + A.esc(r.name) + '</button>';
                 }).join('') + '</div>';
         }
         return '<div class="card"><h3>كشف مديونية PDF</h3>' + chips +
@@ -4895,6 +4904,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                         note: String(val('f-note') || '').trim()
                     };
                     if (!(Number(r.amount) > 0)) return done('اكتب مبلغ أكبر من صفر');
+                    if (Number(r.amount) > 100000000) return done('المبلغ أكبر من الحد المسموح (100,000,000 ج.م)');
                     if (isSupplier) r.supplierId = refId; else r.clientId = refId;
                     /* مفيش مقارنة مبلغ/وقت — البصمة clientOpId بس (نفس الحركة مبتتسجلش مرتين، وحركتين حقيقيين بيتسجلوا) */
                     if (geo) r.geo = geo;
@@ -5621,7 +5631,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     function label(key) {
         if (key === 'all') return 'الإجمالي';
         var n = U.regionName(key);
-        return n ? 'محصل ' + n : 'الكل';
+        return n || 'الكل';
     }
 
     function nowParts() {
