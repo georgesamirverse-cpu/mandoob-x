@@ -844,7 +844,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v21 · 25/12 15:30';
+    var BUILD_STAMP = 'v22 · 25/12 15:37';
 
     var App = {
         endpoint: '',
@@ -2151,28 +2151,47 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     };
 
     /* أي شيت/لوحة مفتوحة بتتقفل الأول قبل الرجوع لصفحة تانية */
+    /* بنقفل بس اللي ظاهر فعلاً — عنصر موجود ومخفي مش بياخد ضغطة الرجوع */
+    function isShown(el) {
+        if (!el || el.hidden) return false;
+        var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+        if (cs && (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0)) return false;
+        var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+        if (r && (r.width < 2 || r.height < 2)) return false;
+        return true;
+    }
+    App.isShown = isShown;
+
     function backOne() {
         var sh = document.getElementById('sheet');
-        if (sh && !sh.hidden) { if (App.closeSheet) App.closeSheet(); return true; }
-        if (document.getElementById('csheet')) { if (App.closeClientSheet) App.closeClientSheet(); return true; }
-        if (document.getElementById('msheet')) { if (App.closeMoveSheet) App.closeMoveSheet(); return true; }
+        if (isShown(sh)) { if (App.closeSheet) App.closeSheet(); return true; }
+        var csh = document.getElementById('csheet');
+        if (isShown(csh)) { if (App.closeClientSheet) App.closeClientSheet(); return true; }
+        var msh = document.getElementById('msheet');
+        if (isShown(msh)) { if (App.closeMoveSheet) App.closeMoveSheet(); return true; }
         var sel = document.querySelector('.sheet.open, .overlay.open, .modal.open');
-        if (sel) { sel.classList.remove('open'); return true; }
+        if (isShown(sel)) { sel.classList.remove('open'); return true; }
         return false;
     }
     App.backOne = backOne;
 
+    /* حاجز في سجل المتصفح عشان أول ضغطة رجوع تفضل جوه التطبيق */
+    function pushGuard() { try { history.pushState({ mx: 1 }, ''); } catch (e) {} }
+    pushGuard();
+
     window.addEventListener('popstate', function () {
-        if (backOne()) { try { history.pushState({ mx: 1 }, ''); } catch (e) {} return; }
+        if (backOne()) { pushGuard(); return; }
         var st = App._stack || [];
         if (st.length) {
             var prev = st.pop();
             App.state.route = { name: prev.name || 'home', id: prev.id || null };
             window.scrollTo(0, 0);
             render();
+            pushGuard();
             return;
         }
-        /* إحنا في الرئيسية ومفيش حاجة نرجعها → البراوزر يطلّع بره التطبيق زي أي تطبيق */
+        /* إحنا في الرئيسية ومفيش حاجة نرجعها → نطلع بره التطبيق زي أي تطبيق */
+        try { history.back(); } catch (e) {}
     });
 
     /* ---------- الأحداث ---------- */
