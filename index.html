@@ -844,7 +844,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v23 · 25/12 18:22';
+    var BUILD_STAMP = 'v24 · 26/12 14:10';
 
     var App = {
         endpoint: '',
@@ -3723,7 +3723,6 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             (A.state.pdfTotals ? '<span style="display:block;font-size:10.5px;font-weight:600;opacity:.92">' + pdfNum(A.state.pdfTotals.all.sum) + ' · ' + A.state.pdfTotals.all.n + '</span>' : '') +
             '</button>' +
             '</div>' +
-            '<div class="hint" style="margin-top:7px;text-align:center">كشف المديونية — المنطقة لوحدها أو الإجمالي · نفس أرقام كشف الـ3 الفجر</div>' +
             '</div>' +
             fillNote() +
             (list.length ? '<div class="listplain"><div class="listhead">كل الحركات' +
@@ -6111,6 +6110,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             if (el) { el.disabled = false; el.textContent = old || 'تحميل PDF'; }
         });
     };
+
 })();
 
 </script>
