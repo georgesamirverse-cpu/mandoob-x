@@ -810,6 +810,7 @@ input[inputmode="decimal"], input[inputmode="numeric"] { font-size: 21px; font-w
 .fbar button { border:0; background:#143366; color:#fff; font-size:12px; font-weight:700; padding:6px 10px; border-radius:9px; }
 .fnote { border-color:#c9dcff; background:#f4f8ff; }
 .kdaylbl{display:block;font-size:11.5px;font-weight:700;color:#1a56c4;margin-top:-2px}
+.odaylbl{display:block;font-size:11.5px;font-weight:700;color:#1a56c4;margin-top:1px;text-align:center}
 
 </style>
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAE5klEQVR4nO2WW2xUVRSGv73PXEqvMC1gjDUCVS5VBAlgQoiVQiRaIFUk4KWCYiBQ8QICEQRCJEjRAKJYQ4OhkFK5SlQkVAkKyFWKBYQCUklJhTL0gp3p0Jmzlw9T+2I7LT5IJKzHfZL9f2etf6+1lIgItzD0rRS/A3B7AZhWvGzsULPnjuYOr1XVcvz0BVxOJ7YdQisNSqEVDOr/IKAAQSkFgABaKU57KymrqcbtdBKwbVISOtA9MYn6qlLcCV3aDuByOcjbsIO9R8+SEBeNIZwqnz/A7MmZTH5xJCHb4LAsDIJGcc7rJfPLTXSOjUaJId7djmXpIwle/BrL0xttuZoFUC31gcuV1xj7Wg71N2y0FmwjGBECgQbWLMlmQJ+e2LZBaUUwFOLxVbk81ut+Fg8bDsaA1gR/WULI0492yUNBDKh/VrxZD9jGcFenROZmj+F6bS22bWOLoDU4tMWcpflU19SCCqd+9sbtuIOwKC298VZN3dG53NAxEcVbBLC0xjaGoYP78dLoIdTUBYhyujAGolxOyi9Xs3BFAZbWFO7ez7bdB1mbNRbtdGIEan+chF1XTsxD2Y3iqlnxiCUQEUTAGJust5ay70gpiZ443C4XSlv4/PWMyxjExoPFzBmfwej0wYQafPgPzUBqzhA7bAtWlCfi30cEADDGoLXGW1XD2k1F7NpfwsVLV3C5XMRGuym/XMWrY9OZN+0FAr5r+Pe9jvEeIO6JrbiTHm5VvFUAAEFQhFPo9V5l1+Eytn5VRPGp3+jbPZkvcucTqqvg+r6Z6KpDuB55l7jU8W0SbxMAgBiDbWyqizcQ7waVMorvj5WT2jWZu6O9XPlmKg7fKRwPjMGT9iGqqe4t1/6mAMKtRtHgq6Z83TM4pZ6Ogyah4u7Du3cBrsAfmLguJI1aj9UuMSwbwXj/AiBsRq0tQjVlXFidgTY+LHc0DrcLhdApcw1Wx35YVpt0m6JNs8A2Bq0tPsgtZMfxP+mamYO2nDijEgjWVZM06A3O+ZJ5Lnsh/vpA4wtq257TKoBtDJbW7D9ykpXrdhLnDOJIeQpnSgYN3jJieozASp3AvPc/5afj51mwPB+lVKvDqSkkQti2ERGRq94q6Zn+iqz8fFvTt2BDvfxemCUSqpVZOWulW9pEefTp6ZKSNlE279grIiIh2450vYiIRGxERgRLa8ZNW4xDW6xbPhNjDCG/F/+lY7TvMZz8zUW898lGPPHxhDAYFGIHKVzxNt273YsRQUcwZIsl+Dv1y/K2UHqunI8XTgEJN6aqolnUnVjfSGo3vXcxoJUhEAjxztJ8AoEbIET0Q4vDyGFZHCj+lbxNO/ls8VQS4mNBaWp+ziNQUUznJ1cgYsh6djgjhvSl1ufHaWnEVrSPj+bk2Uvk5G5Ea4VtzM0BWFpTXVvHytWFLJoxgf59UgHwV5RQ9d18OmaswhmT2OT2edOeJ7mzh/obQdxuB2LA0z6Wgu0/8O2eQzgsq0WIZj0QCARYX7CBivMlDE5NIsauxOPyoy/tIXbgFDoNfrMx9VZTqY6WnOHlGR/REDQoC7Sywh5SQsGK6fTuldJ2gMrKq5SePkGHKBvju0KM8hHDdRzRHUgcMBEwjetY2FzGCFordu45zPmyCqKi3E0Gvl7no1fKPTyRNrDtAP9l3D5r+R2A/y3AXyjGpQ/PZNw/AAAAAElFTkSuQmCC" />
@@ -843,7 +844,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v27 · 26/12 16:20';
+    var BUILD_STAMP = 'v28 · 26/12 16:35';
 
     var App = {
         endpoint: '',
@@ -996,6 +997,13 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         var parts = String(d).split('-');
         return parts.length === 3 ? parts[2] + '/' + parts[1] : String(d);
     }
+    /* اسم اليوم في الأسبوع من التاريخ (بدون النهارده/امبارح) */
+    function dayNameOf(dstr) {
+        var p = String(dstr || '').slice(0, 10).split('-');
+        if (p.length !== 3) return '';
+        var dt = new Date(+p[0], +p[1] - 1, +p[2]);
+        return ['الحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'][dt.getDay()];
+    }
     function kindPill(kind) {
         var map = { give: ['give', 'أعطيت'], take: ['take', 'أخذت'], collect: ['collect', 'تحصيل'] };
         var m = map[kind] || ['', kind];
@@ -1058,7 +1066,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     App.ic = ic; App.num = num;
     App.cur = '<bdi dir="ltr">ج.م</bdi>';
     App.fmt = fmt; App.money = money; App.esc = esc; App.todayStr = todayStr;
-    App.dateLabel = dateLabel; App.kindPill = kindPill; App.toast = toast; App.LS = LS;
+    App.dateLabel = dateLabel; App.dayNameOf = dayNameOf; App.kindPill = kindPill; App.toast = toast; App.LS = LS;
     /* تاريخ مكتوب 22/12/2026 -> 2026-12-22 */
     function parseDMY(v) {
         var s = String(v || '').trim();
@@ -2810,15 +2818,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
 
     /* ================= صفحة العميل ================= */
     function dayLabelOf(dstr) {
-        var p = String(dstr || '').slice(0, 10).split('-');
-        if (p.length !== 3) return '';
-        var dt = new Date(+p[0], +p[1] - 1, +p[2]);
-        var now = new Date();
-        var a = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        var diff = Math.round((a - dt) / 86400000);
-        if (diff === 0) return 'النهارده';
-        if (diff === 1) return 'امبارح';
-        return ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'][dt.getDay()];
+        return A.dayNameOf(dstr);
     }
 
     A.views.client = function () {
@@ -2859,13 +2859,13 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                 '<span class="kcirc">' + A.ic(arrow, 18) + '</span>' +
                 '<span class="kmid">' +
                 '<span class="kwhen">' + A.esc(kWhen(t)) + '</span>' +
-                '<span class="kdaylbl">' + A.esc(dayLabelOf(t.date)) + '</span>' +
                 '<span class="kafter">الرصيد <bdi class="' + cls + '" dir="ltr">' + A.fmt(Math.abs(after)) + '</bdi> ' + A.cur + '</span>' +
                 (t.note ? '<span class="knote">' + A.esc(t.note) + '</span>' : '') +
                 '</span>' +
                 '<span class="kend ' + cls + '">' +
                 '<span class="kamt">' + A.fmt(t.amount) + ' <span class="kcur">' + A.cur + '</span></span>' +
                 '<span class="klbl">' + lbl + '</span>' +
+                '<span class="odaylbl">' + A.esc(dayLabelOf(t.date)) + '</span>' +
                 ((t._rejected) ? '<span class="kfail">مرفوضة: ' + A.esc(t._rejectReason || '') + '</span>' : ((t._queued) ? '<span class="kpend"><i class="rdot"></i>متحفظ على الموبايل</span>' : ((t._pending && (Date.now() - (t._pendingAt || 0) > 1500)) ? '<span class="kpend">بيتحفظ…</span>' : (t._failed ? '<span class="kfail">مش محفوظ</span>' : '')))) +
                 '</span></button>';
         }).join('');
@@ -3730,8 +3730,10 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                 mark +
                 '<span class="omid"><span class="onm">' + A.esc(clients[t.clientId] || 'عميل محذوف') +
                 (A.isPendingPost(t) ? ' <span class="pill give btnlike" style="font-size:10px">مستنية ترحيل</span>' : '') + '</span>' +
-                '<span class="osub">' + A.esc(when) + (rn ? ' · ' + A.esc(rn) : '') + (t.createdBy ? ' · ' + A.esc((A.userName || U.userName)(t.createdBy)) : '') + '</span></span>' +
-                '<span class="oamt ' + (CLS[t.kind] || 'd') + '">' + A.fmt(t.amount) + ' <small>' + A.cur + '</small></span>' +
+                '<span class="osub">' + A.esc(when) + (rn ? ' · ' + A.esc(rn) : '') + (t.createdBy ? ' · ' + A.esc((A.userName || U.userName)(t.createdBy)) : '') + '</span>' +
+'</span></span>' +
+                '<span class="oamt ' + (CLS[t.kind] || 'd') + '">' + A.fmt(t.amount) + ' <small>' + A.cur + '</small>' +
+                '<span class="odaylbl">' + A.esc(A.dayNameOf(t.date)) + '</span></span>' +
                 '</button>';
         }).join('');
         var pickTotal = list.reduce(function (n, t) { return n + Number(t.amount || 0); }, 0);

@@ -1,5 +1,5 @@
 /* نسخة الكاش — بتتغير مع كل إصدار */
-const SW_VERSION = 'v27-2026-12-26';
+const SW_VERSION = 'v28-2026-12-26';
 const CACHE = 'aman-' + SW_VERSION;
 const BASE = '/mandoob-x/';
 const SHELL = [BASE, BASE + 'index.html', BASE + 'manifest.json', BASE + 'icons/icon-192.png', BASE + 'icons/apple-touch-icon-180.png', BASE + 'icons/favicon-32.png', BASE + 'fonts/IBMPlexSansArabic-Regular.ttf', BASE + 'fonts/IBMPlexSansArabic-Bold.ttf'];
