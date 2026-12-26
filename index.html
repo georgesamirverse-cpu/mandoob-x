@@ -845,7 +845,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v25 · 26/12 15:30';
+    var BUILD_STAMP = 'v26 · 26/12 16:00';
 
     var App = {
         endpoint: '',
@@ -1562,6 +1562,24 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     }
     App.sync = sync;
 
+    /* تحديث كامل: بيجيب كل حاجة من السيرفر مهما كان updated_at قديم —
+       بيتشغل أول ما التطبيق يرجع للمقدمة وأول ما يفتح «تقارير مفصله» */
+    var lastForceAt = 0, forcingNow = false;
+    function forceSync(why) {
+        if (!App.state.token) return Promise.resolve(false);
+        if (forcingNow) return Promise.resolve(false);
+        var now = Date.now();
+        if (now - lastForceAt < 15000) return Promise.resolve(false);
+        lastForceAt = now;
+        forcingNow = true;
+        return sync({ force: true }).then(function (ok) {
+            forcingNow = false;
+            if (ok) render();
+            return ok;
+        }, function () { forcingNow = false; return false; });
+    }
+    App.forceSync = forceSync;
+
     /* مزامنة بعد الحفظ: بتجيب الرصيد المحسوب من السيرفر — بتستنى لحد ما مفيش حاجة مستنية */
     var syncSoonTimer = null;
     function syncSoon(delay) {
@@ -2149,6 +2167,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         App.state.route = next;
         window.scrollTo(0, 0);
         render();
+        if (name === 'ops' && App.forceSync) App.forceSync('ops');
     };
 
     /* أي شيت/لوحة مفتوحة بتتقفل الأول قبل الرجوع لصفحة تانية */
@@ -5608,7 +5627,11 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     }
     if (document.readyState === 'complete') setTimeout(checkVersion, 600);
     else window.addEventListener('load', function () { setTimeout(checkVersion, 600); });
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) checkVersion(); });
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) return;
+        checkVersion();
+        try { if (window.App && App.forceSync) App.forceSync('foreground'); } catch (e) {}
+    });
 })();
 
 /* ---- pdfsheet.js ---- */
