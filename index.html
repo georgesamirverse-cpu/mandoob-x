@@ -310,8 +310,6 @@ input, select, textarea { font-family: inherit; font-size: 16px; }
 .bigamt:focus { border-color: var(--blue); outline: none; }
 .okbtn { flex: 0 0 92px; padding: 0 8px; background: var(--green); color: #fff; font-size: 17px; font-weight:700; border-radius: 14px; }
 .tool.wide { width: 100%; justify-content: center; }
-.addpill.voice { right: auto; left: 16px; background: var(--green); box-shadow: 0 8px 20px rgba(52, 168, 83, .32); }
-@media (min-width: 521px) { .addpill.voice { left: calc(50% - 260px + 16px); } }
 
 /* اللوجو على لون خلفيته بالظبط — من غير صندوق أبيض ومن غير قفزة في التصميم */
 .brandmark { background: #0f1a2e; display: flex; align-items: center; justify-content: center;
@@ -845,7 +843,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v26 · 26/12 16:00';
+    var BUILD_STAMP = 'v27 · 26/12 16:20';
 
     var App = {
         endpoint: '',
@@ -879,7 +877,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     };
     window.App = App;
 
-    /* ---------- فهم الكلام (تحصيل بالصوت) ---------- */
+    /* ---------- فهم الكلام والأرقام العربية ---------- */
     var AR_D = { '\u0660': '0', '\u0661': '1', '\u0662': '2', '\u0663': '3', '\u0664': '4',
         '\u0665': '5', '\u0666': '6', '\u0667': '7', '\u0668': '8', '\u0669': '9' };
     function fixDigits(t) {
@@ -4801,7 +4799,6 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         }).join('') : '';
         var geo = (rec && rec.geo) || null;
         var photo = (rec && rec.photoId) ? { id: rec.photoId } : null;
-        var voice = (rec && rec.voiceId) ? { id: rec.voiceId } : null;
         /* تاريخ التحويل (زي ما هو في كناش) · تاريخ التسجيل (لحظة الحفظ عندنا) */
         var nowD = new Date();
         var nowTime = ('0' + nowD.getHours()).slice(-2) + ':' + ('0' + nowD.getMinutes()).slice(-2);
@@ -4835,7 +4832,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             '<div class="field notefield"><label>ملاحظة</label>' +
             '<textarea id="f-note" rows="3" class="notebox" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="اختياري">' +
             A.esc(rec ? (rec.note || '') : '') + '</textarea></div>' +
-            (isSupplier ? '' : (regLabel ? '<div class="hint2">تاريخ التسجيل: ' + A.esc(tDateLabel) + (tTimeLabel ? ' · ' + tTimeLabel : '') + '</div>' : '')) +
+            (regLabel ? '<div class="hint2">تاريخ التسجيل: ' + A.esc(tDateLabel) + (tTimeLabel ? ' · ' + tTimeLabel : '') + '</div>' : '') +
             '<div class="media" id="m-box"></div>' +
             '<input type="file" id="in-cam" accept="image/*" capture="environment" style="display:none" />' +
             '<input type="file" id="in-studio" accept="image/*" style="display:none" />' +
@@ -4950,108 +4947,22 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                     };
                 });
 
-                var newPhoto = null, newVoice = null;
+                var newPhoto = null;
                 var box = document.getElementById('m-box');
 
                 function drawMedia() {
                     var html = '';
-                    var p = newPhoto || photo, v = newVoice || voice;
+                    var p = newPhoto || photo;
                     if (p) html += '<span class="chip" id="c-photo">' + A.ic('camera', 14) + ' صورة <button id="x-photo">✕</button></span>';
-                    if (v) html += '<span class="chip" id="c-voice">' + A.ic('mic', 14) + ' فويس <button id="x-voice">✕</button></span>';
                     if (geo) html += '<span class="chip">' + A.ic('pin', 14) + ' ' + A.esc(geo.place || (geo.lat ? geo.lat.toFixed(4) + ',' + geo.lng.toFixed(4) : 'موقع')) +
                         ' <button id="x-geo">✕</button></span>';
                     box.innerHTML = html;
                     var xp = document.getElementById('x-photo');
                     if (xp) xp.onclick = function () { newPhoto = null; photo = null; drawMedia(); };
-                    var xv = document.getElementById('x-voice');
-                    if (xv) xv.onclick = function () { newVoice = null; voice = null; drawMedia(); };
                     var xg = document.getElementById('x-geo');
                     if (xg) xg.onclick = function () { geo = null; drawMedia(); };
                 }
                 drawMedia();
-
-                /* تحصيل بالصوت: بيتكلم، بنفهم المبلغ، والصوت بيتحفظ مع الحركة */
-                (function () {
-                    var btn = document.getElementById('t-speak');
-                    var hint = document.getElementById('v-hint');
-                    if (!btn) return;
-                    var vrec = null, vchunks = [], SR = window.SpeechRecognition || window.webkitSpeechRecognition, sr = null;
-                    function stopAll() {
-                        try { if (vrec && vrec.state === 'recording') vrec.stop(); } catch (e) {}
-                        try { if (sr) sr.stop(); } catch (e) {}
-                    }
-                    btn.onclick = function () {
-                        if (vrec && vrec.state === 'recording') { stopAll(); return; }
-                        if (!navigator.mediaDevices || !window.MediaRecorder) { A.toast('التسجيل مش متاح على الجهاز ده'); return; }
-                        navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-                            vchunks = [];
-                            vrec = new MediaRecorder(stream, { audioBitsPerSecond: 12000 });
-                            vrec.ondataavailable = function (e) { if (e.data.size) vchunks.push(e.data); };
-                            vrec.onstop = function () {
-                                stream.getTracks().forEach(function (t) { t.stop(); });
-                                btn.classList.remove('on');
-                                btn.innerHTML = '<span class="ic">' + A.ic('mic', 19) + '</span>تحصيل بالصوت';
-                                var blob = new Blob(vchunks, { type: 'audio/webm' });
-                                if (blob.size && blob.size < 900000) blobToDataUrl(blob).then(function (d) {
-                                    newVoice = { data: d, mime: 'audio/webm', secs: 0 };
-                                    drawMedia();
-                                });
-                            };
-                            vrec.start();
-                            btn.classList.add('on');
-                            btn.innerHTML = '<span class="ic">' + A.ic('mic', 19) + '</span>بتسمع… دوس لما تخلص';
-                            if (SR) {
-                                sr = new SR();
-                                sr.lang = 'ar-EG'; sr.interimResults = false; sr.maxAlternatives = 1;
-                                sr.onresult = function (ev) {
-                                    var txt = (ev.results && ev.results[0] && ev.results[0][0].transcript) || '';
-                                    var amt = A.parseAmount(txt);
-                                    var el = document.getElementById('fq1');
-                                    if (amt > 0 && el) el.value = amtFmt(String(amt));
-                                    hint.textContent = 'سمعت: ' + txt + (amt > 0 ? ' — المبلغ ' + A.fmt(amt) : ' — اكتب المبلغ');
-                                };
-                                sr.onerror = function () { hint.textContent = 'التحويل الصوتي مش متاح — اكتب المبلغ، والصوت هيتحفظ مع الحركة'; };
-                                try { sr.start(); } catch (e) {}
-                            } else {
-                                hint.textContent = 'المتصفح ده مبيحوّلش الكلام — اكتب المبلغ، والصوت هيتحفظ مع الحركة';
-                            }
-                        }, function () { A.toast('الميكروفون مرفوض'); });
-                    };
-                })();
-
-                /* صوت */
-                var rec1 = null, chunks = [], tmr = null, startedAt = 0;
-                var voiceBtn = document.getElementById('t-voice');
-                if (voiceBtn) voiceBtn.onclick = function () {
-                    if (rec1 && rec1.state === 'recording') { rec1.stop(); return; }
-                    if (!navigator.mediaDevices || !window.MediaRecorder) { A.toast('التسجيل مش متاح على الجهاز ده'); return; }
-                    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-                        chunks = [];
-                        rec1 = new MediaRecorder(stream, { audioBitsPerSecond: 12000 });
-                        rec1.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
-                        rec1.onstop = function () {
-                            clearInterval(tmr);
-                            stream.getTracks().forEach(function (t) { t.stop(); });
-                            var secs = Math.round((Date.now() - startedAt) / 1000);
-                            voiceBtn.classList.remove('on');
-                            voiceBtn.innerHTML = '<span class="ic">' + A.ic('mic', 19) + '</span>تسجيل صوتي';
-                            var blob = new Blob(chunks, { type: 'audio/webm' });
-                            if (blob.size > 900000) { A.toast('التسجيل طويل — سجّل أقل من 30 ثانية'); return; }
-                            blobToDataUrl(blob).then(function (d) {
-                                newVoice = { data: d, mime: 'audio/webm', secs: secs };
-                                drawMedia();
-                            });
-                        };
-                        rec1.start();
-                        startedAt = Date.now();
-                        voiceBtn.classList.add('on');
-                        tmr = setInterval(function () {
-                            var s = Math.round((Date.now() - startedAt) / 1000);
-                            voiceBtn.innerHTML = '<span class="ic">◼</span>' + s + ' ث · إيقاف';
-                            if (s >= 30) rec1.stop();
-                        }, 300);
-                    }).catch(function () { A.toast('محتاج إذن الميكروفون'); });
-                };
 
                 /* كاميرا + استوديو */
                 function pick(inputId, fromCamera) {
@@ -5120,9 +5031,9 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                     var r = {
                         id: rec ? rec.id : undefined, kind: chosen, amount: rawAmt,
                         /* تاريخ التحويل اللي بيدخله، ووقت التسجيل بيتسجل لوحده من السيرفر */
+                        /* تاريخ ووقت التسجيل = لحظة الحفظ نفسها (عملاء وموردين) */
                         date: (function () {
-                            if (isSupplier) return '';
-                            /* في التعديل بنسيب تاريخ التحويل زي ما هو */
+                            /* في التعديل بنسيب وقت التسجيل زي ما هو */
                             if (rec) return rec.date || '';
                             var n2 = new Date();
                             var t2 = ('0' + n2.getHours()).slice(-2) + ':' + ('0' + n2.getMinutes()).slice(-2);
@@ -5137,7 +5048,6 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                     if (geo) r.geo = geo;
                     var media = [];
                     if (newPhoto) media.push({ kind: 'photo', mime: newPhoto.mime, data: newPhoto.data });
-                    if (newVoice) media.push({ kind: 'voice', mime: newVoice.mime, data: newVoice.data, secs: newVoice.secs });
                     saveRecord(entity, r, media.length ? { media: media } : null, done);
                 });
                 var del = document.getElementById('f-del');
@@ -5145,91 +5055,6 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
                     if (entity === 'transactions' && A.actions.deleteMove) { A.actions.deleteMove({ id: rec.id }); return; }
                     deleteRecord(entity, rec.id);
                 };
-            });
-    }
-
-
-    /* ================= تحصيل بالصوت (صندوق لوحده) ================= */
-    A.actions.voiceCollect = function () { A.toast('التحصيل بالصوت اتشال — سجّل التحصيل بالكتابة'); };
-
-    function voiceSheet() {
-        var list = U.arr('clients').slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'ar'); });
-        if (!list.length) return A.toast('مفيش عملاء في منطقتك — المالك هو اللي بيضيف العملاء');
-        var opts = '<option value="">اختار العميل</option>' + list.map(function (c) {
-            return '<option value="' + c.id + '">' + A.esc(c.name) + (c.area ? ' — ' + A.esc(c.area) : '') + '</option>';
-        }).join('');
-        A.openSheet('<h3>تحصيل بالصوت</h3>' +
-            '<div class="hint">اتكلم: «حصلت من … مية جنيه». بنفهم الاسم والمبلغ، وتراجع وتدوس موافق.</div>' +
-            '<div id="f-err" class="err"></div>' +
-            '<button class="tool wide" id="v-rec"><span class="ic">' + A.ic('mic', 19) + '</span>ابدأ الكلام</button>' +
-            '<div class="hint" id="v-hint">لسه مسجلناش حاجة</div>' +
-            '<div class="field"><label>العميل</label><select id="v-client">' + opts + '</select></div>' +
-            '<div class="amountrow">' +
-            '<input id="v-amount" class="bigamt" data-amt inputmode="decimal" placeholder="المبلغ" />' +
-            '<button class="btn okbtn" id="v-ok">موافق</button>' +
-            '</div>',
-            function () {
-                var rec1 = null, chunks = [], sr = null, newVoice = null;
-                var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-                var hint = document.getElementById('v-hint');
-                var btn = document.getElementById('v-rec');
-                function stopAll() {
-                    try { if (rec1 && rec1.state === 'recording') rec1.stop(); } catch (e) {}
-                    try { if (sr) sr.stop(); } catch (e) {}
-                }
-                btn.onclick = function () {
-                    if (rec1 && rec1.state === 'recording') { stopAll(); return; }
-                    if (!navigator.mediaDevices || !window.MediaRecorder) { A.toast('التسجيل مش متاح على الجهاز ده'); return; }
-                    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-                        chunks = [];
-                        rec1 = new MediaRecorder(stream, { audioBitsPerSecond: 12000 });
-                        rec1.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
-                        rec1.onstop = function () {
-                            stream.getTracks().forEach(function (t) { t.stop(); });
-                            btn.classList.remove('on');
-                            btn.innerHTML = '<span class="ic">' + A.ic('mic', 19) + '</span>ابدأ الكلام';
-                            var blob = new Blob(chunks, { type: 'audio/webm' });
-                            if (blob.size && blob.size < 900000) blobToDataUrl(blob).then(function (d) {
-                                newVoice = { data: d, mime: 'audio/webm', secs: 0 };
-                            });
-                        };
-                        rec1.start();
-                        btn.classList.add('on');
-                        btn.innerHTML = '<span class="ic">' + A.ic('mic', 19) + '</span>بتسمع… دوس لما تخلص';
-                        if (SR) {
-                            sr = new SR();
-                            sr.lang = 'ar-EG'; sr.interimResults = false; sr.maxAlternatives = 1;
-                            sr.onresult = function (ev) {
-                                var txt = (ev.results && ev.results[0] && ev.results[0][0].transcript) || '';
-                                var amt = A.parseAmount(txt);
-                                var sel = document.getElementById('v-client');
-                                var m = A.matchClient(txt, list);
-                                if (m) sel.value = m.id;
-                                if (amt > 0) document.getElementById('v-amount').value = amtFmt(String(amt));
-                                hint.textContent = 'سمعت: ' + txt +
-                                    (m ? ' — العميل: ' + m.name : ' — مش لاقي العميل، اختاره من القائمة') +
-                                    (amt > 0 ? ' — المبلغ ' + A.fmt(amt) : ' — المبلغ مش واضح');
-                            };
-                            sr.onerror = function () { hint.textContent = 'التحويل الصوتي مش متاح — اختار العميل واكتب المبلغ، والصوت هيتحفظ'; };
-                            try { sr.start(); } catch (e) {}
-                        } else {
-                            hint.textContent = 'المتصفح ده مبيحوّلش الكلام — اختار العميل واكتب المبلغ، والصوت هيتحفظ';
-                        }
-                    }, function () { A.toast('الميكروفون مرفوض'); });
-                };
-                var amtEl = document.getElementById('v-amount');
-                amtEl.onkeydown = function (e) {
-                    if (e.key === 'Enter') { e.preventDefault(); var ok = document.getElementById('v-ok'); if (ok) ok.click(); }
-                };
-                submit('v-ok', function (done) {
-                    var cid = document.getElementById('v-client').value;
-                    var amt = val('v-amount');
-                    if (!cid) return done('اختار العميل الأول');
-                    if (!(Number(amt) > 0)) return done('اكتب مبلغ أكبر من صفر');
-                    stopAll();
-                    var r = { kind: 'collect', amount: amt, date: A.todayStr(), clientId: cid, note: 'تحصيل بالصوت' };
-                    saveRecord('transactions', r, newVoice ? { media: [{ kind: 'voice', mime: newVoice.mime, data: newVoice.data, secs: 0 }] } : null, done);
-                });
             });
     }
 
