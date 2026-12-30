@@ -555,6 +555,7 @@ html.csheet-open, html.csheet-open body { overflow: hidden; }
 .otag.d { background: var(--red-soft); color: var(--red); }
 .omid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .onm { font-weight:600; font-size: 14.5px; }
+.olast { display:inline-block; margin-right:4px; font-size:10px; font-weight:700; color:#e07a12; background:#fff3e3; border:1px solid #f6d3a6; border-radius:8px; padding:1px 7px; line-height:1.5; vertical-align:1px; white-space:nowrap; }
 .osub { font-size: 11.5px; color: var(--ink-2); }
 .oamt { font-weight:700; font-size: 15px; flex: 0 0 auto; }
 .oamt.d, .oamt.d small { color: var(--red); }
@@ -844,7 +845,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v28 · 26/12 16:35';
+    var BUILD_STAMP = 'v29 · 30/12 14:40';
 
     var App = {
         endpoint: '',
@@ -3629,6 +3630,9 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             var ka = sortKey(a), kb = sortKey(b);
             return ka > kb ? -1 : ka < kb ? 1 : 0;
         });
+        /* آخر تحويلة («أعطيت») — علامة صغيرة عشان يعرف وقف فين في الماستر */
+        var lastGiveId = '';
+        for (var gi = 0; gi < all.length; gi++) { if (all[gi].kind === 'give') { lastGiveId = all[gi].id; break; } }
         /* الصفحة دي بقت «كل الحركات» على طول — مفيش فلترة بالمنطقة */
         var pick = '';
         var list = all;
@@ -3729,6 +3733,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             return '<button type="button" class="orow orowbtn" data-act="moveActions" data-id="' + t.id + '">' +
                 mark +
                 '<span class="omid"><span class="onm">' + A.esc(clients[t.clientId] || 'عميل محذوف') +
+                (t.id === lastGiveId ? ' <span class="olast">آخر تحويلة</span>' : '') +
                 (A.isPendingPost(t) ? ' <span class="pill give btnlike" style="font-size:10px">مستنية ترحيل</span>' : '') + '</span>' +
                 '<span class="osub">' + A.esc(when) + (rn ? ' · ' + A.esc(rn) : '') + (t.createdBy ? ' · ' + A.esc((A.userName || U.userName)(t.createdBy)) : '') + '</span>' +
 '</span></span>' +
