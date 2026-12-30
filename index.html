@@ -556,6 +556,14 @@ html.csheet-open, html.csheet-open body { overflow: hidden; }
 .omid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .onm { font-weight:600; font-size: 14.5px; }
 .olast { display:inline-block; margin-right:4px; font-size:10px; font-weight:700; color:#e07a12; background:#fff3e3; border:1px solid #f6d3a6; border-radius:8px; padding:1px 7px; line-height:1.5; vertical-align:1px; white-space:nowrap; }
+.pdfshare { margin:10px 0 0; }
+.pdfshare button { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:var(--blue-soft); color:var(--blue-d); border:1px solid #d3e2fb; border-radius:14px; padding:11px 12px; font-family:inherit; font-size:14.5px; font-weight:800; }
+.pdfshare .pi { display:inline-flex; }
+.pdfpick .row { display:flex; align-items:center; gap:10px; width:100%; background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px; margin:0 0 8px; font-family:inherit; text-align:right; color:var(--ink); }
+.pdfpick .row .ic { width:38px; height:38px; flex:0 0 auto; border-radius:12px; background:var(--blue-soft); color:var(--blue-d); display:grid; place-items:center; }
+.pdfpick .row .mid { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.pdfpick .row .nm { font-weight:700; font-size:14.5px; }
+.pdfpick .row .sub { font-size:11.5px; color:var(--ink-2); }
 .osub { font-size: 11.5px; color: var(--ink-2); }
 .oamt { font-weight:700; font-size: 15px; flex: 0 0 auto; }
 .oamt.d, .oamt.d small { color: var(--red); }
@@ -845,7 +853,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v29 · 30/12 14:40';
+    var BUILD_STAMP = 'v30 · 30/12 14:45';
 
     var App = {
         endpoint: '',
@@ -3747,6 +3755,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
         return A.khead('تقارير مفصله', 'home') +
 
             '<div class="wrap">' +
+            '<div class="pdfshare"><button type="button" data-act="pdfShareOpen"><span class="pi">' + A.ic('share', 18) + '</span><span>مشاركة كشف PDF</span></button></div>' +
             '<div class="card" style="margin:10px 0 6px;padding:12px">' +
             '<div style="display:flex;gap:8px">' +
             (U.D().regions || []).filter(function (r) { return r.id !== 'r1'; }).map(function (r) {
@@ -3763,6 +3772,25 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             '</div>' +
             '</div>' +
             fillNote() +
+            (A.state.pdfShareOpen ? (function () {
+                var rowsP = (d.regions || []).filter(function (r) { return r.id !== 'r1'; }).map(function (r) {
+                    var t = (A.state.pdfTotals && A.state.pdfTotals.by || {})[r.id];
+                    return '<button class="row" type="button" data-act="pdfShare" data-region="' + A.esc(r.id) + '">' +
+                        '<span class="ic">' + A.ic('pdf', 18) + '</span>' +
+                        '<span class="mid"><span class="nm">' + A.esc(r.name) + '</span>' +
+                        '<span class="sub">' + (t ? pdfNum(t.sum) + ' ج.م · ' + t.n + ' عميل' : 'كشف مديونية') + '</span></span>' +
+                        '<span class="ic" style="background:transparent;color:#8a93a6">' + A.ic('back', 16) + '</span></button>';
+                }).join('') +
+                '<button class="row" type="button" data-act="pdfShare" data-region="">' +
+                    '<span class="ic">' + A.ic('pdf', 18) + '</span>' +
+                    '<span class="mid"><span class="nm">الإجمالي</span>' +
+                    '<span class="sub">' + (A.state.pdfTotals ? pdfNum(A.state.pdfTotals.all.sum) + ' ج.م · ' + A.state.pdfTotals.all.n + ' عميل' : 'كشف مديونية') + '</span></span>' +
+                    '<span class="ic" style="background:transparent;color:#8a93a6">' + A.ic('back', 16) + '</span></button>';
+                return '<div class="sheet pdfpick" data-act="pdfShareClose"><div class="panel">' +
+                    '<h3>مشاركة كشف PDF</h3>' +
+                    '<div class="hint">اختار الكشف — هيتفتح شيت المشاركة على طول، من غير ما يتحمل على الجهاز.</div>' +
+                    rowsP + '</div></div>';
+            })() : '') +
             (list.length ? '<div class="listplain"><div class="listhead">كل الحركات' +
                 ' <small class="muted">· ' + list.length + ' حركة</small></div>' +
                 rows + '</div>' +
@@ -5950,6 +5978,47 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             save(o.r.bytes, o.r.name);
             A.toast('الكشف اتحمّل — ' + o.r.rows + ' عميل · ' + o.r.pages + (o.r.pages === 1 ? ' صفحة' : ' صفحتين') +
                     (o.fromServer ? '' : ' (من بيانات التطبيق — السيرفر مش متاح)'));
+        }).catch(function (e) {
+            A.toast('مقدرتش أعمل الـPDF');
+            if (window.console) console.error(e);
+        }).then(fin);
+    };
+
+    A.actions.pdfShareOpen = function () { A.state.pdfShareOpen = true; A.render(); };
+    A.actions.pdfShareClose = function () { A.state.pdfShareOpen = false; A.render(); };
+    /* مشاركة الكشف على طول — نفس الكشف اللي بيتهعمل من المربعات، بس بيروح لشيت المشاركة */
+    A.actions.pdfShare = function (d, el) {
+        if (A.state.pdfBusy) return;
+        var key = (d && d.region) || 'all';
+        if (!U.isOwner()) key = (U.user() || {}).regionId || '';
+        A.state.pdfBusy = true;
+        var old = el ? el.innerHTML : '';
+        if (el) { el.disabled = true; }
+        var fin = function () { A.state.pdfBusy = false; A.state.pdfShareOpen = false; A.render(); };
+        var req = (A.api ? A.api('stmt', {}) : Promise.reject(new Error('no api')));
+        req.then(function (res) {
+            var opt = null;
+            if (res && res.ok && res.clients) {
+                opt = {
+                    clients: res.clients.map(function (c) {
+                        return { name: c.name, balance: Number(c.balance || 0), area: c.area, areaId: c.areaId, regionId: c.regionId };
+                    }),
+                    archived: res.archived || null
+                };
+            }
+            return build(key, opt);
+        }).then(function (r) {
+            var blob = new Blob([r.bytes], { type: 'application/pdf' });
+            var file = new File([blob], r.name, { type: 'application/pdf' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                return navigator.share({ files: [file], title: r.name }).catch(function (err) {
+                    if (err && err.name === 'AbortError') return;
+                    save(r.bytes, r.name);
+                    A.toast('مقدرتش أفتح المشاركة — الكشف اتحمّل');
+                });
+            }
+            save(r.bytes, r.name);
+            A.toast('الجهاز مش بيدعم المشاركة المباشرة — الكشف اتحمّل');
         }).catch(function (e) {
             A.toast('مقدرتش أعمل الـPDF');
             if (window.console) console.error(e);
