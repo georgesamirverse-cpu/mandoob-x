@@ -853,7 +853,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
     var LOGO_W = 512, LOGO_H = 512, BRAND_BG = '#0f1a2e';
 
     /* بصمة النسخة — عشان نعرف من الشاشة إذا كان المتصفح جايب النسخة الجديدة ولا نسخة قديمة */
-    var BUILD_STAMP = 'v30 · 30/12 14:45';
+    var BUILD_STAMP = 'v31 · 30/12 14:42';
 
     var App = {
         endpoint: '',
@@ -3638,9 +3638,19 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             var ka = sortKey(a), kb = sortKey(b);
             return ka > kb ? -1 : ka < kb ? 1 : 0;
         });
-        /* آخر تحويلة («أعطيت») — علامة صغيرة عشان يعرف وقف فين في الماستر */
-        var lastGiveId = '';
-        for (var gi = 0; gi < all.length; gi++) { if (all[gi].kind === 'give') { lastGiveId = all[gi].id; break; } }
+        /* آخر تحويلة: أحدث حركة «أعطيت» اتسجلت من «ماستر تحويل الرصيد» بس — مش أي حركة أعطيت.
+           الماستر بيتعلّم وقت التسجيل (note فيه «ماستر» أو src = master).
+           MASTER_SEED: حركة كانت آخر تحويلة موافق عليها قبل ما نبدأ نعلّم الماستر — البداية بس. */
+        var MASTER_SEED = { 'tra-261230113310-9eff94a278': 1 };
+        var lastGiveId = '', lastMasterId = '';
+        for (var gi = 0; gi < all.length; gi++) {
+            var tg = all[gi];
+            if (tg.kind !== 'give') continue;
+            if (!lastGiveId) lastGiveId = tg.id;
+            if (!lastMasterId && (tg.src === 'master' || /ماستر/.test(String(tg.note || '')) || MASTER_SEED[tg.id])) lastMasterId = tg.id;
+            if (lastGiveId && lastMasterId) break;
+        }
+        var lastTagId = lastMasterId || lastGiveId;
         /* الصفحة دي بقت «كل الحركات» على طول — مفيش فلترة بالمنطقة */
         var pick = '';
         var list = all;
@@ -3741,7 +3751,7 @@ window.DL_OWNER = { name: "جورج", phone: "201030591990" };
             return '<button type="button" class="orow orowbtn" data-act="moveActions" data-id="' + t.id + '">' +
                 mark +
                 '<span class="omid"><span class="onm">' + A.esc(clients[t.clientId] || 'عميل محذوف') +
-                (t.id === lastGiveId ? ' <span class="olast">آخر تحويلة</span>' : '') +
+                (t.id === lastTagId ? ' <span class="olast">آخر تحويلة</span>' : '') +
                 (A.isPendingPost(t) ? ' <span class="pill give btnlike" style="font-size:10px">مستنية ترحيل</span>' : '') + '</span>' +
                 '<span class="osub">' + A.esc(when) + (rn ? ' · ' + A.esc(rn) : '') + (t.createdBy ? ' · ' + A.esc((A.userName || U.userName)(t.createdBy)) : '') + '</span>' +
 '</span></span>' +
